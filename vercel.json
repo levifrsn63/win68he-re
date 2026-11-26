@@ -13,5 +13,23 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/home",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/flash",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/configure",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/community",
+      "destination": "/index.html"
+    }
   ]
 }

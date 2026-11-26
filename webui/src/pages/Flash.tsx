@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
+import SpotlightCard from "../components/SpotlightCard";
 import type { Keyboard } from "../hid";
 import { CUSTOM_URL, STOCK_URL, flashImage, selectBootloader, validateImage, type FirmwareImage } from "../flash";
 
-export default function Flash({ keyboard, demo, onBusy }: {
+export default function Flash({ keyboard, demo, onBusy, connect, error }: {
   keyboard: Keyboard | null;
   demo: boolean;
   onBusy: (active: boolean) => void;
+  connect: () => Promise<void>;
+  error: string;
 }) {
   const [image, setImage] = useState<FirmwareImage | null>(null);
   const [boot, setBoot] = useState<HIDDevice | null>(null);
@@ -65,7 +68,7 @@ export default function Flash({ keyboard, demo, onBusy }: {
       try {
         await flashImage(boot, image, (done, count) => setProgress({ done, count }));
         setStatus(image.stock ? "Stock firmware written. Reconnect the keyboard to check that it starts."
-          : "Custom firmware written. Open the Connect tab and connect the keyboard to check the installed version.");
+          : "Custom firmware written. Open Configurator and connect the keyboard to check the installed version.");
       } catch (error) {
         throw new Error(String(error) + " Re-enter the bootloader before trying again.");
       } finally {
@@ -78,6 +81,15 @@ export default function Flash({ keyboard, demo, onBusy }: {
   return (
     <div className="page narrow flash-page">
       <div className="section-heading"><h1>Firmware</h1><p>Install Mirage or restore the original AULA firmware.</p></div>
+      <SpotlightCard className="flash-connect" spotlightColor="#ad8dff" intensity={0.13} flare={false} proximity={0}>
+        <h2>Connect your keyboard</h2>
+        <p>{keyboard ? "Mirage firmware is connected. Verify an image below to reboot into the bootloader."
+          : "Already running Mirage? Connect over USB. For a stock keyboard, use the bootloader below."}</p>
+        {!keyboard && <button className="btn primary" disabled={!supported || !!busy}
+          onClick={() => void run("keyboard", connect)}>Connect keyboard</button>}
+        {keyboard && <span className="status"><span className="dot" />{demo ? "Demo" : "Connected"}</span>}
+        {error && <p role="alert">{error}</p>}
+      </SpotlightCard>
       <section className="card">
         <h3>Firmware image</h3>
         <p>For the wired AULA WIN68 HE SI2828HEARGB. Check the model on the keyboard or its packaging.</p>

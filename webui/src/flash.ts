@@ -8,7 +8,7 @@ const CUSTOM_SHA = "4e5b221c3b11dd2aac877890f81c937cfc6c12ec764f0295fc1b2a7e07e1
 const CHUNK = 56;
 const BOOT = { vendorId: 0x2e3c, productId: 0x2f00 };
 const REPORT = 1;
-export const CUSTOM_URL = new URL("win68he-0.6.0.bin", document.baseURI).href;
+export const CUSTOM_URL = "/win68he-0.6.0.bin";
 export const STOCK_URL = "https://hed.aulacn.com/config/firmware/GD278CKB_W669KBSI_SI2828HEARGB_V31430.zip";
 
 export interface FirmwareImage {

@@ -12,7 +12,7 @@ Custom firmware and a browser configurator for the AULA WIN68 HE **SI2828HEARGB*
 
 ## Connect or flash
 
-Open the [live configurator](https://mirage68.vercel.app/) in desktop Chrome or Edge. Connect a keyboard running the custom firmware, or open **Flash** to install firmware 0.6.0 or restore AULA stock firmware 3.14.30 on the wired SI2828HEARGB.
+Open [Mirage 68](https://mirage68.vercel.app/home) and choose [Flash](https://mirage68.vercel.app/flash) or [Docs](https://mirage68.vercel.app/documentation/). Use desktop Chrome or Edge for keyboard access. Connect a keyboard running the custom firmware, or open **Flash** to install firmware 0.6.0 or restore AULA stock firmware 3.14.30 on the wired SI2828HEARGB.
 
 In firmware 0.6.0 and later, **Device → USB device name** sets the product name advertised over USB. Save the name and reconnect the keyboard to apply it.
 
@@ -20,7 +20,7 @@ In firmware 0.6.0 and later, **Device → USB device name** sets the product nam
 
 Use **Profiles** to export or restore both keymaps, actuation, rapid trigger, lighting, SOCD, rollover, switch travel and saved scripts. USB names and sensor calibration stay on the keyboard.
 
-Use **Community** to exchange exported profiles and script packs. The page reads the latest open share posts from GitHub. Open a preset to review it before applying it. Download shared scripts and import them from the Scripts tab. Posting and comments use a GitHub account.
+Use [Community](https://mirage68.vercel.app/community) to exchange exported profiles and script packs. The page reads the latest open share posts from GitHub. Open a preset to review it before applying it. Download shared scripts and import them from the Scripts tab. Posting and comments use a GitHub account.
 
 The landing page uses Glare Hover from [React Bits](https://reactbits.dev/animations/glare-hover). [License](webui/REACT-BITS-LICENSE.md)
 

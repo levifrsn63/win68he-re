@@ -5,7 +5,7 @@ sidebar_label: Scripting
 
 # Scripting
 
-Scripts run on the keyboard after upload. Open **Scripts** to edit, compile, preview, export or import a backup. Save, then click a key on the board to bind a press/release script to the base layer. The Keymap tab can assign scripts to either layer. **Run on keyboard** starts the saved press handler. **Stop all** ends active scripts, releases their output and clears their lighting.
+Scripts run on the keyboard after upload. The **Installed scripts** manager lists saved slots and their base or Fn bindings. Use **Read keyboard** to reload installed scripts, or run, stop, remove, and clear scripts from the manager. Removing a saved script also updates its key bindings. Open **Scripts** to edit, compile, preview, export or import a backup. Save, then click a key on the board to bind a press/release script to the base layer. The Keymap tab can assign scripts to either layer. **Run on keyboard** starts the saved press handler. **Stop all** ends active scripts, releases their output and clears their lighting.
 
 ## Triggers and waits
 

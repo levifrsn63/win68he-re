@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { decodeShare, encodeShare, listShares, POST_TITLE, REPO, shareFile, type ShareKind } from "../community";
+import { EXAMPLES } from "../script/examples";
 import { downloadProfile, PROFILE_LIMIT, readProfile, type Profile } from "../profiles";
+
+const STARTER_PACK = ["Sequence with confirmation", "Depth actions", "Text snippet"]
+  .map(name => EXAMPLES.find(example => example.name === name)!)
+  .map(({name, src}) => ({name, src}));
 
 export default function Community({ onProfile }: { onProfile: (profile: Profile) => void }) {
   const [posts, setPosts] = useState<Awaited<ReturnType<typeof listShares>> | null>(null);
@@ -16,19 +21,22 @@ export default function Community({ onProfile }: { onProfile: (profile: Profile)
   const [draft, setDraft] = useState<{kind: ShareKind; payload: string} | null>(null);
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     const abort = new AbortController();
     listShares(abort.signal).then(setPosts).catch((error) => {
       if (!abort.signal.aborted) setLoadError(String(error));
     });
     return () => abort.abort();
-  }, []);
+  }, [revision]);
   const body = draft ? "Describe your setup here.\n\nmirage68:" + draft.payload : "";
   const postTitle = draft ? POST_TITLE[draft.kind] + " " + title.trim() : "";
   const postUrl = REPO + "/issues/new?" + new URLSearchParams({ title: postTitle, body });
   const needle = query.trim().toLowerCase();
   const visible = posts?.filter((post) => (filter === "all" || filter === post.kind) &&
     (post.title + " " + post.author).toLowerCase().includes(needle));
+
+  const showStarter = filter !== "profile" && "mirage starter script pack".includes(needle);
 
   return <div className="page community-page">
     <div className="library-header">
@@ -46,10 +54,15 @@ export default function Community({ onProfile }: { onProfile: (profile: Profile)
           <input type="search" aria-label="Search shares" placeholder="Search shares" value={query}
             onChange={(event) => setQuery(event.target.value)} />
         </div>
-        {loadError && <div className="feed-state"><p role="status">{loadError}</p><a href={REPO + "/issues"}>Browse on GitHub</a></div>}
+        {showStarter && <article className="exchange-item">
+          <div><h4>Mirage starter script pack</h4><p className="hint">Built-in examples · Sequence, depth, and text</p></div>
+          <button className="btn" onClick={() => downloadProfile(JSON.stringify(STARTER_PACK, null, 2),
+            "mirage68-starter-scripts.json")}>Download starter pack</button>
+        </article>}
+        {loadError && <div className="feed-state"><p role="status">{loadError}</p><a href={REPO + "/issues"}>Browse on GitHub</a> <button className="link" onClick={() => { setLoadError(""); setRevision(n => n + 1); }}>Retry</button></div>}
         {!posts && !loadError && <div className="feed-state"><p role="status">Loading community posts…</p></div>}
         {visible?.length === 0 && <div className="feed-state">
-          <h2>{posts?.length ? "No matching shares" : "No shares yet"}</h2>
+          <h2>{posts?.length ? "No matching shares" : "No community posts yet"}</h2>
           <p>{posts?.length ? "Try another search or filter." : "Share a preset or script pack to start the collection."}</p>
           {!posts?.length && <button className="btn" onClick={openComposer}>Share a setup</button>}
         </div>}
@@ -68,6 +81,9 @@ export default function Community({ onProfile }: { onProfile: (profile: Profile)
             <a href={post.url} className="btn" target="_blank" rel="noreferrer">Discuss ({post.comments})</a>
           </div>
         </article>)}
+        {posts && <div className="community-refresh"><button className="link" onClick={() => {
+          setLoadError(""); setPosts(null); setRevision(n => n + 1);
+        }}>Refresh GitHub posts</button></div>}
         {!compose && message && <p role="status">{message}</p>}
       </section>
       {compose && <section className="share-composer" aria-label="New share">

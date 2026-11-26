@@ -12,7 +12,6 @@ import Lighting from "./pages/Lighting";
 import DevicePage from "./pages/Device";
 import Scripts from "./pages/Scripts";
 import Flash from "./pages/Flash";
-import Connect from "./pages/Connect";
 import Community from "./pages/Community";
 import Profiles from "./pages/Profiles";
 import { makeProfile, writeProfile, type Profile } from "./profiles";
@@ -29,6 +28,15 @@ const DEMO = new URLSearchParams(location.search).has("demo");
 const TABS = ["Performance", "Keymap", "Lighting", "Scripts", "Device", "Profiles", "Flash", "Community"] as const;
 
 type Tab = (typeof TABS)[number];
+
+function routeTab(): Tab {
+  const path = location.pathname.replace(/\/$/, "");
+  if (path === "/flash") return "Flash";
+  if (path === "/community" || location.hash === "#community") return "Community";
+  if (location.hash === "#profiles") return "Profiles";
+  return "Performance";
+}
+
 
 
 
@@ -68,7 +76,7 @@ export interface Api {
 
   dev: Device;
 
-  reload: () => Promise<void>;
+  reload: () => Promise<DeviceState>;
 
   rememberScripts: (scripts: ScriptSource[]) => void;
 
@@ -88,19 +96,31 @@ export default function App() {
 
   const [live, setLive] = useState<Live | null>(null);
 
-  const [tab, setTab] = useState<Tab>(() => location.hash === "#community" ? "Community"
-    : location.hash === "#profiles" ? "Profiles" : "Performance");
+  const [tab, setTab] = useState<Tab>(routeTab);
   const [stagedProfile, setStagedProfile] = useState<Profile | null>(null);
   const [profileBusy, setProfileBusy] = useState(false);
   const restoring = useRef(false);
   const connected = useRef<Device | null>(null);
   const navigate = (next: Tab) => {
     const url = new URL(location.href);
-    url.hash = next === "Community" || next === "Profiles" ? next.toLowerCase() : "";
-    history.replaceState(null, "", url);
+    url.pathname = next === "Flash" ? "/flash" : next === "Community" ? "/community" : "/configure";
+    url.hash = next === "Profiles" ? "profiles" : "";
+    if (url.href !== location.href) history.pushState(null, "", url);
     setTab(next);
   };
   const [flashing, setFlashing] = useState(false);
+
+  useEffect(() => {
+    const sync = () => {
+      if (flashing || profileBusy) {
+        history.pushState(null, "", flashing ? "/flash" : "/configure#profiles");
+        return;
+      }
+      setTab(routeTab());
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [flashing, profileBusy]);
 
   const [save, setSave] = useState<SaveState>("idle");
 
@@ -259,11 +279,17 @@ export default function App() {
 
 
   const supported = "hid" in navigator;
+  const connect = async () => {
+    setErr("");
+    try { await attach(await Device.pick()); }
+    catch (error) { setErr(String(error)); }
+  };
   const tabs = <nav className="tabs" aria-label="Configurator">
-    {(dev && st ? TABS : ["Performance", "Profiles", "Flash", "Community"] as const).map((item) =>
+    {(tab === "Flash" ? ["Flash", "Performance", "Community"] as const
+      : dev && st ? TABS : ["Performance", "Profiles", "Flash", "Community"] as const).map((item) =>
       <button key={item} disabled={flashing || profileBusy} className={item === tab ? "on" : ""}
         aria-current={item === tab ? "page" : undefined}
-        onClick={() => navigate(item)}>{!dev && item === "Performance" ? "Connect" : item}</button>)}
+        onClick={() => navigate(item)}>{item === "Performance" && tab === "Flash" ? "Configurator" : !dev && item === "Performance" ? "Connect" : item}</button>)}
   </nav>;
   const status = dev && st ? <div className="shell-status">
     <span className={`save ${save}`}>{save === "pending" ? "Saving…" : save === "error" ? "Save failed" : save === "saved" ? "Saved" : ""}</span>
@@ -271,7 +297,7 @@ export default function App() {
   </div> : null;
 
   if (tab === "Flash") return <Shell tabs={tabs} right={status}>
-    <Flash keyboard={dev} demo={DEMO} onBusy={setFlashing} />
+    <Flash keyboard={dev} demo={DEMO} onBusy={setFlashing} connect={connect} error={err} />
   </Shell>;
 
   if (tab === "Community") return <Shell tabs={tabs} right={status}>
@@ -309,8 +335,14 @@ export default function App() {
   </Shell>;
 
   if (!dev || !st) return <Shell tabs={tabs}>
-    <Connect supported={supported} flash={() => navigate("Flash")} profiles={() => navigate("Profiles")}
-      connect={() => Device.pick().then(attach).catch((error) => setErr(String(error)))} />
+    <div className="page narrow connect-page">
+      <div className="section-heading"><h1>Configurator</h1><p>Connect a WIN68 HE running Mirage firmware.</p></div>
+      <div className="btnrow">
+        <button className="btn primary" disabled={!supported} onClick={connect}>Connect keyboard</button>
+        <button className="btn" onClick={() => navigate("Flash")}>Flash</button>
+      </div>
+      {!supported && <p>Open this page in desktop Chrome or Edge for USB access.</p>}
+    </div>
     {err && <p role="alert" className="err">{err}</p>}
   </Shell>;
 
@@ -365,7 +397,7 @@ export default function App() {
 
     setNkro: (on) => { setSt({ ...st, nkro: on }); write("nkro", (d) => d.writeNkro(on)); },
 
-    reload: async () => setSt(await dev.readAll()),
+    reload: async () => { const current = await dev.readAll(); setSt(current); return current; },
 
     rememberScripts: (scripts) => setSt((current) => current && ({ ...current, scripts })),
 
@@ -415,7 +447,7 @@ function Shell({ children, right, tabs }: { children: React.ReactNode; right?: R
 
       <header>
 
-        <span className="brand"><span className="brand-mark" aria-hidden="true" />Mirage<span className="brand-index">68</span></span>
+        <a className="brand" href="/home"><span className="brand-mark" aria-hidden="true" />Mirage<span className="brand-index">68</span></a>
 
         <a className="docs-link" href={import.meta.env.DEV ? "http://localhost:3000/documentation/" : "/documentation/"}>Docs</a>
 

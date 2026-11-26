@@ -20,6 +20,9 @@ export default function Scripts({ api }: { api: Api }) {
   const [saved, setSaved] = useState(JSON.stringify(st.scripts));
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const [managerBusy, setManagerBusy] = useState(false);
+  const [managerStatus, setManagerStatus] = useState("");
+  const canManage = st.info.proto >= 3;
   const [previewKey, setPreviewKey] = useState(0);
   const previewDown = useRef(new Set<number>());
   const [showRef, setShowRef] = useState(false);
@@ -65,18 +68,49 @@ export default function Scripts({ api }: { api: Api }) {
     setCur(scripts.length);
   };
 
-  const remove = async () => {
-    if (scripts.length <= 1 || !window.confirm("Delete this script and save the current scripts to the keyboard?")) return;
-    const draft = scripts.filter((_, i) => i !== cur);
-    if (!await save(draft)) return;
+  const resetEditor = (loaded: ScriptSource[]) => {
+    setScripts(loaded.length ? loaded : [STARTER]);
+    setCur(0);
+  };
+
+  const manage = async (action: () => Promise<void>) => {
+    setManagerBusy(true);
+    setManagerStatus("");
+    try { await action(); } catch (error) { setManagerStatus(String(error)); }
+    finally { setManagerBusy(false); }
+  };
+
+  const readInstalled = () => {
+    if (dirty && !window.confirm("Discard the unsaved editor changes and read the keyboard?")) return;
+    return manage(async () => {
+      const loaded = await api.reload();
+      resetEditor(loaded.scripts);
+      setSaved(JSON.stringify(loaded.scripts));
+      setStatus("");
+      setManagerStatus("Read scripts and bindings from the keyboard.");
+    });
+  };
+
+  const forgetBindings = (removed?: number) => {
     st.keymap.forEach((row, layer) => row.forEach((code, key) => {
       if ((code & 0xff00) !== KC_SCRIPT) return;
       const slot = code & 0xff;
-      if (slot === cur) api.setKeymap(layer, key, layer === 0 ? KEYS[key].hid : 1);
-      else if (slot > cur) api.setKeymap(layer, key, KC_SCRIPT | (slot - 1));
+      if (removed === undefined || slot === removed) api.setKeymap(layer, key, layer === 0 ? KEYS[key].hid : 1);
+      else if (slot > removed) api.setKeymap(layer, key, KC_SCRIPT | (slot - 1));
     }));
-    setScripts(draft);
-    setCur(Math.max(0, cur - 1));
+  };
+
+  const remove = async (slot = cur, clear = false) => {
+    if (clear && dirty && !window.confirm("Discard the editor drafts as well?")) return;
+    if (!window.confirm(clear ? "Clear all installed scripts and their key bindings?"
+      : "Remove this installed script and its key bindings?")) return;
+    const remaining = clear ? [] : st.scripts.filter((_, i) => i !== slot);
+    await manage(async () => {
+      if (!await save(remaining)) throw new Error("Could not save the updated script list. See the editor status.");
+      forgetBindings(clear ? undefined : slot);
+      resetEditor(remaining);
+      setManagerStatus(clear ? "Installed scripts cleared." : "Installed script removed.");
+    });
   };
 
   const exportScripts = () => {
@@ -172,6 +206,39 @@ export default function Scripts({ api }: { api: Api }) {
 
   return (
     <div className="page">
+      <section className="card script-manager" aria-labelledby="installed-scripts">
+        <div className="manager-heading">
+          <div><h2 id="installed-scripts">Installed scripts</h2>
+            <p>{st.scripts.length} of {SCRIPT_MAX} slots used{dirty ? " · Unsaved editor changes" : ""}</p></div>
+          <div className="btnrow">
+            <button className="btn" disabled={!canManage || saving || managerBusy} onClick={readInstalled}>Read keyboard</button>
+            <button className="btn" disabled={!canManage || saving || managerBusy} onClick={() => manage(async () => {
+              await api.dev.stopScripts(); sim?.stopAll(); setManagerStatus("All scripts stopped.");
+            })}>Stop scripts</button>
+            <button className="btn danger" disabled={!st.scripts.length || saving || managerBusy} onClick={() => remove(0, true)}>
+              Clear installed
+            </button>
+          </div>
+        </div>
+        {!canManage && <p className="hint">Update the keyboard firmware to manage scripts.</p>}
+        {canManage && !st.scripts.length && <p className="hint">No scripts on this keyboard. Save from the editor to install one.</p>}
+        {st.scripts.map((script, slot) => {
+          const bindings = st.keymap.flatMap((row, layer) => row.flatMap((code, key) =>
+            code === (KC_SCRIPT | slot) ? [(layer === 0 ? "Base " : "Fn ") + KEYS[key].label] : []));
+          return <div className="installed-row" key={slot}>
+            <div><strong>{script.name || "Untitled script"}</strong>
+              <p>{bindings.join(", ") || "No key bindings"}</p></div>
+            <div className="btnrow">
+              <button className="btn" disabled={saving || managerBusy || dirty} onClick={() => setCur(slot)}>Edit</button>
+              <button className="btn" disabled={saving || managerBusy} onClick={() => manage(async () => {
+                await api.dev.runScript(slot); setManagerStatus("Run requested for " + (script.name || "the script") + ".");
+              })}>Run installed</button>
+              <button className="btn danger" disabled={saving || managerBusy || dirty} onClick={() => remove(slot)}>Remove</button>
+            </div>
+          </div>;
+        })}
+        {managerStatus && <p role="status">{managerStatus}</p>}
+      </section>
       <Keyboard
         selected={bound}
         onSelect={() => {}}
@@ -184,7 +251,7 @@ export default function Scripts({ api }: { api: Api }) {
         <span className="muted">{bound.size ? "runs this script — click keys to change" : "Click keys on the board to run this script"}</span>
       </div>
 
-      <fieldset className="scripts-workspace" disabled={saving}>
+      <fieldset className="scripts-workspace" disabled={saving || managerBusy}>
       <div className="script-tabs">
         {scripts.map((x, i) => (
           <button key={i} className={i === cur ? "on" : ""} onClick={() => setCur(i)}>{x.name || `Script ${i + 1}`}</button>
@@ -217,7 +284,10 @@ export default function Scripts({ api }: { api: Api }) {
         <section className="panel script-edit">
           <div className="script-head">
             <input className="name" value={s.name} onChange={(e) => edit({ name: e.target.value })} placeholder="Name" />
-            {scripts.length > 1 && <button className="link" onClick={remove}>Delete</button>}
+            {scripts.length > 1 && cur >= st.scripts.length && <button className="link" onClick={() => {
+              setScripts(scripts.filter((_, i) => i !== cur));
+              setCur(Math.max(0, cur - 1));
+            }}>Delete draft</button>}
           </div>
           <CodeEditor value={s.src} onChange={(src) => edit({ src })} errorLine={err?.line} />
           <div className="script-foot">
