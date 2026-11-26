@@ -1,0 +1,42 @@
+# WIN68 HE
+
+Custom firmware and a browser configurator for the AULA WIN68 HE **SI2828HEARGB**. Tune actuation, rapid trigger and lighting, remap layers, and run scripts directly on the keyboard.
+
+| Start here | What you'll find |
+| --- | --- |
+| [Web configurator](webui/README.md) | Local setup, demo mode and Vercel deployment |
+| [Scripting guide](docs/SCRIPTING.md) | Key sequences, timed input, branching and limits |
+| [Firmware and updater](docs/FIRMWARE.md) | Build, verify, install and recover the firmware |
+| [Hardware notes](docs/NOTES.md) | Sensor map, flash layout and stock bootloader research |
+
+## A sequence with a second step
+
+Press **Q → W → E** within 800 ms to light the board. Enter confirms the action within three seconds. A timeout flashes red.
+
+```text
+on sequence q, w, e within 800ms {
+  led all #ffb020
+  if await(enter, 3s) {
+    tap f2
+  } else {
+    led all #f33
+    wait 250ms
+  }
+  led all off
+}
+```
+
+Open **Scripts → Examples → Sequence with confirmation** and focus the preview input to try both outcomes. On the keyboard, sequence handlers require firmware **0.5.0** or later and start working after **Save to keyboard**.
+
+## Run locally
+
+Requires Node.js 24 and npm.
+
+```sh
+npm --prefix webui ci
+npm --prefix webui run dev
+```
+
+Open [the local demo](http://localhost:5168/?demo) without hardware. To configure your keyboard, open [the configurator](http://localhost:5168/) in Chrome or Edge and select **Connect**.
+
+The USB updater erases saved settings and scripts. Check the keyboard model and export your scripts before flashing.

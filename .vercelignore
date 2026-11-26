@@ -1,0 +1,9 @@
+.git
+.github
+.toolchain
+build
+firmware
+tools
+vendor
+webui/node_modules
+webui/dist

@@ -1,0 +1,38 @@
+// Simulated keyboard for ?demo — lets the UI be explored without hardware.
+import { KEY_COUNT, type DeviceState, type Keyboard } from "./hid";
+
+export function demoKeyboard(): Keyboard {
+  const base = [0x29, ...Array.from({ length: 10 }, (_, i) => 0x1e + i), 0x2d, 0x2e, 0x2a, 0x49,
+    0x2b, 0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x31, 0x4c,
+    0x39, 0x04, 0x16, 0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34, 0x28, 0x4b,
+    0xe1, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xe5, 0x52, 0x4e,
+    0xe0, 0xe3, 0xe2, 0x2c, 0xe6, 0x0100, 0xe4, 0x50, 0x51, 0x4f];
+  const st: DeviceState = {
+    info: { proto: 4, frames: 0, calibrated: true, fw: "0.5.0 (demo)" },
+    keys: Array.from({ length: KEY_COUNT }, () => ({ actuation: 128, release: 121, rtPress: 0, rtRelease: 0, dzTop: 10, dzBottom: 10, continuous: false })),
+    keymap: [base, base.map((c) => (c >= 0x1e && c <= 0x27 ? 0x3a + c - 0x1e : c === 0x0100 ? 0x0100 : 0x0001))],
+    light: { mode: 2, brightness: 96, speed: 3, overlay: false, c1: [255, 80, 0], c2: [0, 160, 255], sleepMin: 0 },
+    colors: Array.from({ length: KEY_COUNT }, () => [255, 255, 255] as [number, number, number]),
+    socd: Array.from({ length: 4 }, () => ({ a: 255, b: 255, mode: 0 })),
+    nkro: true,
+    scripts: [],
+  };
+  const t0 = performance.now();
+  const noop = async () => {};
+  return {
+    onDisconnect: () => {},
+    readAll: async () => structuredClone(st),
+    travel: async () => {
+      const t = (performance.now() - t0) / 1000;
+      const travel = Array.from({ length: KEY_COUNT }, (_, i) => {
+        const v = Math.sin(t * 2 - i * 0.35);
+        return v > 0.6 ? Math.round(((v - 0.6) / 0.4) * 255) : 0;
+      });
+      return { travel, down: travel.map((v) => v >= 128) };
+    },
+    writeKeys: noop, writeKeymap: noop, writeLight: noop, writeColors: noop, writeAllColors: noop,
+    writeSocd: noop, writeNkro: noop, save: noop, defaults: noop, recalibrate: noop, clearBottom: noop,
+    rebootToBootloader: noop, sensors: async () => [],
+    uploadScripts: async (_b: Uint8Array, p?: (f: number) => void) => { p?.(1); }, runScript: noop, stopScripts: noop,
+  } as unknown as Keyboard;
+}

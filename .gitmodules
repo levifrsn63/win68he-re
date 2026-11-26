@@ -1,0 +1,6 @@
+[submodule "firmware/lib/tinyusb"]
+	path = firmware/lib/tinyusb
+	url = https://github.com/hathach/tinyusb.git
+[submodule "firmware/lib/at32f402_405"]
+	path = firmware/lib/at32f402_405
+	url = https://github.com/ArteryTek/AT32F402_405_Firmware_Library.git
