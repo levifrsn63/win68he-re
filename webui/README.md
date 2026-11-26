@@ -12,6 +12,8 @@ Open [localhost](http://localhost:5168) or [demo mode](http://localhost:5168/?de
 
 ## Vercel
 
-Import the repository with the project root set to the repository root. The [Vercel config](../vercel.json) installs dependencies in `webui` and publishes `webui/dist`. Keeping the root at the repository level includes the shared keyboard layout in `docs/layout.json`. The same configuration works with `vercel deploy --prod` from the repository root.
+Import the repository with the project root set to the repository root. The [Vercel config](../vercel.json) builds the configurator and documentation together, then publishes `webui/dist`. Keeping the root at the repository level includes the shared keyboard layout in `docs/layout.json`. The same configuration works with `vercel deploy --prod` from the repository root.
 
 See the [scripting guide](../docs/SCRIPTING.md) and [firmware updater](../docs/FIRMWARE.md).
+
+See the [development guide](../docs/DEVELOPMENT.md) to run the documentation site locally.

@@ -4,6 +4,7 @@ Custom firmware and a browser configurator for the AULA WIN68 HE **SI2828HEARGB*
 
 | Start here | What you'll find |
 | --- | --- |
+| [Documentation site](https://mirage68.vercel.app/documentation/) | Setup, all configurator tabs, recovery and development |
 | [Web configurator](webui/README.md) | Local setup, demo mode and Vercel deployment |
 | [Scripting guide](docs/SCRIPTING.md) | Key sequences, timed input, branching and limits |
 | [Firmware and updater](docs/FIRMWARE.md) | Build, verify, install and recover the firmware |

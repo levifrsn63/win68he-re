@@ -1,3 +1,8 @@
+---
+slug: /firmware
+sidebar_label: Install and restore
+---
+
 # Firmware and updater
 
 This firmware targets the AULA WIN68 HE **SI2828HEARGB** with the stock HID bootloader `2E3C:2F00`. Related keyboards share identifiers, so check the model before selecting a device. Flashing erases application settings, calibration and script storage. Export your scripts and record any settings you want to restore.

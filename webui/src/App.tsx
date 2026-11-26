@@ -403,6 +403,8 @@ function Shell({ children, right, tabs }: { children: React.ReactNode; right?: R
 
         <span className="brand"><span className="brand-mark" aria-hidden="true" />Mirage<span className="brand-index">68</span></span>
 
+        <a className="docs-link" href={import.meta.env.DEV ? "http://localhost:3000/documentation/" : "/documentation/"}>Docs</a>
+
         {tabs}
 
         <div className="spacer" />

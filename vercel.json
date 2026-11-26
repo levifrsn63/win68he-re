@@ -1,12 +1,17 @@
 {
   "framework": null,
-  "installCommand": "npm --prefix webui ci",
-  "buildCommand": "npm --prefix webui run build",
+  "installCommand": "npm --prefix webui ci && npm --prefix documentation ci",
+  "buildCommand": "npm --prefix webui run build && npm --prefix documentation run build -- --out-dir ../webui/dist/documentation",
   "outputDirectory": "webui/dist",
   "headers": [
     {
       "source": "/(.*)",
-      "headers": [{ "key": "Permissions-Policy", "value": "hid=(self)" }]
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "hid=(self)"
+        }
+      ]
     }
   ]
 }

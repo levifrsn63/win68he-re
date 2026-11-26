@@ -1,3 +1,8 @@
+---
+slug: /hardware-notes
+sidebar_label: Hardware notes
+---
+
 # AULA WIN68 HE — reverse-engineering notes
 
 Status: static analysis of official firmware **V3.14.30** (product `SI2828HEARGB`, build `Apr 15 2026 16:38:47`).
@@ -122,7 +127,7 @@ WIN68 HE flags `0x…06` → bit 0 clear → direct PB row select.
   to buffer `0x20000EE8 + phase*32` (16 × u16), change of ≥ 80 counts posts an event to `keyboard_Function`.
 - TMR1 drives the scan cadence; ADC IRQ @ `0x080059D4`, TMR1 IRQ @ `0x080059B0`.
 - Physical grid → key struct: table `0x0801D934` (`[phase][ch]`, u32 ptr). Logical 6×22 → key struct: `0x0801DB34`.
-- Full map: [`sensor_map.csv`](sensor_map.csv).
+- Full map: [`sensor_map.csv`](https://github.com/levifrsn63/win68he-re/blob/main/docs/sensor_map.csv).
 
 ## RTOS tasks (created in `main` around `0x08004570`)
 | Task | Entry | Prio |
