@@ -20,3 +20,9 @@
   --ifm-color-primary-lighter: #afe5f0;
   --ifm-color-primary-lightest: #e4f6fa;
 }
+
+/* Keep the search input's hidden text measurement out of the mobile scroll area. */
+.navbar pre[aria-hidden="true"] {
+  max-width: 1px;
+  overflow: hidden;
+}
