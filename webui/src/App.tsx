@@ -11,6 +11,7 @@ import Lighting from "./pages/Lighting";
 
 import DevicePage from "./pages/Device";
 import Scripts from "./pages/Scripts";
+import Flash from "./pages/Flash";
 
 import { demoKeyboard } from "./demo";
 import { FONTS, applyFont, currentFont } from "./fonts";
@@ -21,7 +22,7 @@ const DEMO = new URLSearchParams(location.search).has("demo");
 
 
 
-const TABS = ["Performance", "Keymap", "Lighting", "Scripts", "Device"] as const;
+const TABS = ["Performance", "Keymap", "Lighting", "Scripts", "Device", "Flash"] as const;
 
 type Tab = (typeof TABS)[number];
 
@@ -76,6 +77,7 @@ export default function App() {
   const [live, setLive] = useState<Live | null>(null);
 
   const [tab, setTab] = useState<Tab>("Performance");
+  const [flashing, setFlashing] = useState(false);
 
   const [save, setSave] = useState<SaveState>("idle");
 
@@ -123,7 +125,7 @@ export default function App() {
 
     if (!("hid" in navigator)) return;
 
-    Device.reconnect().then(attach);
+    Device.reconnect().then(attach).catch((error) => setErr(String(error)));
 
   }, [attach]);
 
@@ -219,10 +221,17 @@ export default function App() {
 
 
 
-  if (!DEMO && !("hid" in navigator)) {
+  const supported = "hid" in navigator;
+  const tabs = <nav className="tabs">
+    {(dev && st ? TABS : ["Performance", "Flash"] as const).map((item) =>
+      <button key={item} disabled={flashing} className={item === tab ? "on" : ""}
+        onClick={() => setTab(item)}>{!dev && item === "Performance" ? "Connect" : item}</button>)}
+  </nav>;
 
-    return <Shell><div className="empty"><p>This page needs WebHID — open it in Chrome or Edge.</p></div></Shell>;
-
+  if (tab === "Flash") {
+    return <Shell tabs={tabs}>
+      <Flash keyboard={dev} demo={DEMO} onBusy={setFlashing} />
+    </Shell>;
   }
 
 
@@ -231,19 +240,19 @@ export default function App() {
 
     return (
 
-      <Shell>
+      <Shell tabs={tabs}>
 
         <div className="empty">
 
           <h1 className="hero">WIN68 HE</h1>
 
-          <p className="muted">Plug in the keyboard, then connect.</p>
-
-          <button className="btn primary" onClick={() => Device.pick().then(attach).catch((e) => setErr(String(e)))}>
-
-            Connect
-
-          </button>
+          <p className="muted">{supported ? "Connect a WIN68 HE running the custom firmware."
+            : "Open this page in desktop Chrome or Edge to connect over USB."}</p>
+          <div className="btnrow">
+            <button className="btn primary" disabled={!supported}
+              onClick={() => Device.pick().then(attach).catch((e) => setErr(String(e)))}>Connect keyboard</button>
+            <button className="btn" onClick={() => setTab("Flash")}>Install or restore firmware</button>
+          </div>
 
           {err && <p className="muted">{err}</p>}
 
@@ -332,7 +341,7 @@ export default function App() {
 
       }
 
-      tabs={<nav className="tabs">{TABS.map((t) => <button key={t} className={t === tab ? "on" : ""} onClick={() => setTab(t)}>{t}</button>)}</nav>}
+      tabs={tabs}
 
     >
 

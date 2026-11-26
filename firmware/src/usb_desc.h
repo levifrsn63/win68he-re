@@ -1,5 +1,7 @@
 #pragma once
 
+void usb_name_init(void);
+
 enum { ITF_KBD = 0, ITF_VENDOR = 1, ITF_CONSUMER = 2, ITF_NKRO = 3, ITF_COUNT };
 
 #define VENDOR_REPORT_SIZE 64

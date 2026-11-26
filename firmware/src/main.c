@@ -131,6 +131,7 @@ int main(void)
 {
     system_init();
     settings_init();
+    usb_name_init();
     script_init();
     scan_init();
     leds_init();

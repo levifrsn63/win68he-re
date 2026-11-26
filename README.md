@@ -9,6 +9,12 @@ Custom firmware and a browser configurator for the AULA WIN68 HE **SI2828HEARGB*
 | [Firmware and updater](docs/FIRMWARE.md) | Build, verify, install and recover the firmware |
 | [Hardware notes](docs/NOTES.md) | Sensor map, flash layout and stock bootloader research |
 
+## Connect or flash
+
+Open the [live configurator](https://racing-khaki-8tp6ebf-levifrsn63s-projects.vercel.app/) in desktop Chrome or Edge. Connect a keyboard running the custom firmware, or open **Flash** to install firmware 0.6.0 or restore AULA stock firmware 3.14.30 on the wired SI2828HEARGB.
+
+In firmware 0.6.0 and later, **Device → USB device name** sets the product name advertised over USB. Save the name and reconnect the keyboard to apply it.
+
 ## A sequence with a second step
 
 Press **Q → W → E** within 800 ms to light the board. Enter confirms the action within three seconds. A timeout flashes red.
@@ -37,6 +43,6 @@ npm --prefix webui ci
 npm --prefix webui run dev
 ```
 
-Open [the local demo](http://localhost:5168/?demo) without hardware. To configure your keyboard, open [the configurator](http://localhost:5168/) in Chrome or Edge and select **Connect**.
+Open [the local demo](http://localhost:5168/?demo) without hardware. To configure your keyboard, open [the configurator](http://localhost:5168/) in Chrome or Edge and select **Connect keyboard**.
 
 The USB updater erases saved settings and scripts. Check the keyboard model and export your scripts before flashing.

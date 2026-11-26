@@ -8,7 +8,7 @@ export function demoKeyboard(): Keyboard {
     0xe1, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xe5, 0x52, 0x4e,
     0xe0, 0xe3, 0xe2, 0x2c, 0xe6, 0x0100, 0xe4, 0x50, 0x51, 0x4f];
   const st: DeviceState = {
-    info: { proto: 4, frames: 0, calibrated: true, fw: "0.5.0 (demo)" },
+    info: { proto: 5, frames: 0, calibrated: true, fw: "0.6.0 (demo)" },
     keys: Array.from({ length: KEY_COUNT }, () => ({ actuation: 128, release: 121, rtPress: 0, rtRelease: 0, dzTop: 10, dzBottom: 10, continuous: false })),
     keymap: [base, base.map((c) => (c >= 0x1e && c <= 0x27 ? 0x3a + c - 0x1e : c === 0x0100 ? 0x0100 : 0x0001))],
     light: { mode: 2, brightness: 96, speed: 3, overlay: false, c1: [255, 80, 0], c2: [0, 160, 255], sleepMin: 0 },
@@ -19,6 +19,7 @@ export function demoKeyboard(): Keyboard {
   };
   const t0 = performance.now();
   const noop = async () => {};
+  let usbName = '';
   return {
     onDisconnect: () => {},
     readAll: async () => structuredClone(st),
@@ -32,6 +33,7 @@ export function demoKeyboard(): Keyboard {
     },
     writeKeys: noop, writeKeymap: noop, writeLight: noop, writeColors: noop, writeAllColors: noop,
     writeSocd: noop, writeNkro: noop, save: noop, defaults: noop, recalibrate: noop, clearBottom: noop,
+    readUsbName: async () => usbName, writeUsbName: async (name: string) => { usbName = name; },
     rebootToBootloader: noop, sensors: async () => [],
     uploadScripts: async (_b: Uint8Array, p?: (f: number) => void) => { p?.(1); }, runScript: noop, stopScripts: noop,
   } as unknown as Keyboard;

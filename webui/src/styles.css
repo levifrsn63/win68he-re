@@ -224,3 +224,7 @@ select { background: var(--raise); color: var(--text); border: 1px solid var(--l
 .ev .sign { color: var(--accent); }
 
 .scripts-workspace { margin: 0; padding: 0; min-width: 0; border: 0; }
+
+.flash-file { display: grid; gap: 8px; margin: 16px 0; }
+.flash-page progress { width: 100%; margin-top: 16px; }
+.flash-page a.btn { display: inline-flex; align-items: center; text-decoration: none; }

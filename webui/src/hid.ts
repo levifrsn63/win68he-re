@@ -75,7 +75,7 @@ export class Keyboard {
 
   /** Re-open a previously authorised keyboard. Safe to call twice (React StrictMode). */
   static reconnect(): Promise<Keyboard | null> {
-    Keyboard.pendingReconnect ??= Keyboard.doReconnect();
+    Keyboard.pendingReconnect ??= Keyboard.doReconnect().finally(() => { Keyboard.pendingReconnect = null; });
     return Keyboard.pendingReconnect;
   }
 
@@ -269,7 +269,23 @@ export class Keyboard {
   async defaults() { await this.request(0x31); }
   async recalibrate() { await this.request(0x32); }
   async clearBottom() { await this.request(0x33); }
-  async rebootToBootloader() { await this.request(0x7e, [0x42, 0x4f, 0x4f, 0x54]).catch(() => {}); }
+  async readUsbName() {
+    const r = await this.request(0x34);
+    if (r[1]) throw new Error("Could not read the saved USB name.");
+    return new TextDecoder().decode(r.subarray(2, 32)).replace(/\x00.*$/, "");
+  }
+
+  async writeUsbName(name: string) {
+    if (name.length > 30 || /[^ -~]/.test(name)) throw new Error("Use up to 30 printable ASCII characters.");
+    const data = new TextEncoder().encode(name);
+    const r = await this.request(0x35, [data.length, ...data]);
+    if (r[1]) throw new Error("The keyboard could not save the USB name.");
+  }
+
+  async rebootToBootloader() {
+    const r = await this.request(0x7e, [0x42, 0x4f, 0x4f, 0x54]);
+    if (r[1]) throw new Error("The keyboard rejected the bootloader request.");
+  }
 }
 
 function decodeKey(b: Uint8Array): KeyCfg {

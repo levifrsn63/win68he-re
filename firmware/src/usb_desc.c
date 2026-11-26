@@ -7,6 +7,19 @@
 #include <string.h>
 #include "tusb.h"
 #include "usb_desc.h"
+#include "settings.h"
+
+static char s_usb_name[sizeof g_cfg.usb_name];
+
+void usb_name_init(void)
+{
+    unsigned i = 0;
+    while (i + 1 < sizeof s_usb_name && g_cfg.usb_name[i] >= 32 && g_cfg.usb_name[i] <= 126) {
+        s_usb_name[i] = g_cfg.usb_name[i];
+        i++;
+    }
+    s_usb_name[i] = 0;
+}
 
 #define USB_VID   0x1209
 #define USB_PID   0x0001
@@ -130,7 +143,7 @@ uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
     } else {
         if (index >= sizeof(k_strings) / sizeof(k_strings[0]) || !k_strings[index])
             return NULL;
-        const char *s = k_strings[index];
+        const char *s = index == 2 && s_usb_name[0] ? s_usb_name : k_strings[index];
         n = (uint8_t)strlen(s);
         if (n > 32) n = 32;
         for (uint8_t i = 0; i < n; i++)

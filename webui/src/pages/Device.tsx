@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Api } from "../App";
 import { KEYS } from "../components/Keyboard";
 import { Row, Segmented, Toggle } from "../components/controls";
@@ -17,10 +17,24 @@ export default function Device({ api }: { api: Api }) {
   const { st } = api;
   const [busy, setBusy] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [name, setName] = useState("");
+  const [savedName, setSavedName] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const { dev } = api;
+
+  useEffect(() => {
+    if (st.info.proto < 5) return;
+    let active = true;
+    dev.readUsbName().then((value) => {
+      if (active) { setName(value); setSavedName(value); }
+    }).catch((error) => { if (active) setMessage(String(error)); });
+    return () => { active = false; };
+  }, [dev, st.info.proto]);
 
   const run = async (name: string, fn: () => Promise<void>) => {
     setBusy(name);
-    try { await fn(); } finally { setBusy(""); setConfirm(""); }
+    setMessage("");
+    try { await fn(); } catch (error) { setMessage(String(error)); } finally { setBusy(""); setConfirm(""); }
   };
 
   const setPair = (p: number, patch: Partial<SocdPair>) =>
@@ -78,17 +92,31 @@ export default function Device({ api }: { api: Api }) {
         </dl>
         <div className="btnrow">
           {confirm === "defaults" ? (
-            <button className="btn danger" onClick={() => run("defaults", async () => { await api.dev.defaults(); await api.dev.save(); await api.reload(); })}>Confirm reset</button>
+            <button className="btn danger" disabled={!!busy} onClick={() => run("defaults", async () => { await api.dev.defaults(); await api.dev.save(); await api.reload(); if (st.info.proto >= 5) { setName(""); setSavedName(""); } })}>Confirm reset</button>
           ) : (
-            <button className="btn" onClick={() => setConfirm("defaults")}>Reset to defaults</button>
-          )}
-          {confirm === "boot" ? (
-            <button className="btn danger" onClick={() => run("boot", () => api.dev.rebootToBootloader())}>Confirm update mode</button>
-          ) : (
-            <button className="btn" onClick={() => setConfirm("boot")}>Update mode</button>
+            <button className="btn" disabled={!!busy} onClick={() => setConfirm("defaults")}>Reset to defaults</button>
           )}
         </div>
-        <p className="hint">Export scripts before updating. The USB update erases scripts and settings. Prepare a checked firmware image with <code>python tools/iap.py update IMAGE</code> before entering update mode.</p>
+      </section>
+
+      <section className="card">
+        <h3>USB device name</h3>
+        {st.info.proto < 5 ? <p className="hint">Install firmware 0.6.0 or later to change the name.</p> : (
+          <>
+            <label className="flash-file">Product name
+              <input value={name} maxLength={30} placeholder="WIN68 HE (open firmware)"
+                disabled={!!busy || savedName === null} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <p className="hint">Use up to 30 ASCII characters. Leave it empty to restore the default name.</p>
+            <button className="btn primary" disabled={!!busy || savedName === null || name === savedName}
+              onClick={() => run("name", async () => {
+                await dev.writeUsbName(name);
+                setSavedName(name);
+                setMessage("USB name saved. Unplug and reconnect the keyboard to apply it.");
+              })}>Save USB name</button>
+          </>
+        )}
+        {message && <p role="status">{message}</p>}
       </section>
     </div>
   );

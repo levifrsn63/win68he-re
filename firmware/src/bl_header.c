@@ -27,7 +27,7 @@ typedef struct {
 
 __attribute__((section(".bl_info"), used))
 const info_block_t g_info_block = {
-    .id           = "open-win68he,SI2828HEARGB,v0.5",
+    .id           = "open-win68he,SI2828HEARGB,v0.6",
     .magic        = INFO_MAGIC,
     .flags        = 0x4A080006u,
     .bl_threshold = 225u,

@@ -59,7 +59,7 @@ typedef struct {
     socd_pair_t socd[SOCD_PAIRS];
     light_cfg_t light;
     uint8_t    nkro;
-    uint8_t    reserved[31];
+    char       usb_name[31];            /* formerly zero-filled reserved bytes */
     uint32_t   crc;
 } settings_t;
 

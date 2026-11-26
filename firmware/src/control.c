@@ -44,9 +44,9 @@
 #include "usb_desc.h"
 #include "script.h"
 
-#define PROTO_VERSION 4
+#define PROTO_VERSION 5
 #define FW_MAJOR 0
-#define FW_MINOR 5
+#define FW_MINOR 6
 #define FW_PATCH 0
 
 static uint8_t s_resp[VENDOR_REPORT_SIZE];
@@ -183,6 +183,25 @@ static void handle(const uint8_t *q, uint16_t len)
     case 0x31: settings_defaults(); break;
     case 0x32: keys_recalibrate(); break;
     case 0x33: keys_clear_bottom(); break;
+    case 0x35: {
+        const unsigned n = len >= 2 ? q[1] : 255;
+        if (n >= sizeof g_cfg.usb_name || len < 2 + n) { r[1] = 1; break; }
+        for (unsigned i = 0; i < n; i++)
+            if (q[2 + i] < 32 || q[2 + i] > 126) r[1] = 1;
+        if (r[1]) break;
+        char previous[sizeof g_cfg.usb_name];
+        memcpy(previous, g_cfg.usb_name, sizeof previous);
+        memset(g_cfg.usb_name, 0, sizeof g_cfg.usb_name);
+        memcpy(g_cfg.usb_name, &q[2], n);
+        if (memcmp(previous, g_cfg.usb_name, sizeof previous) && !settings_save()) {
+            memcpy(g_cfg.usb_name, previous, sizeof previous);
+            r[1] = 2;
+        }
+        break;
+    }
+    case 0x34:
+        memcpy(&r[2], g_cfg.usb_name, sizeof g_cfg.usb_name);
+        break;
     case 0x40: r[2] = script_upload_begin(get16(&q[1])) ? 0 : 1; r[1] = r[2]; break;
     case 0x41: {
         uint8_t n = q[3] > 56 ? 56 : q[3];
