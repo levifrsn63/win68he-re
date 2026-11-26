@@ -68,6 +68,8 @@ export interface Api {
 
   setLight: (patch: Partial<LightCfg>) => void;
 
+  applyLightingPreset: (patch: Partial<LightCfg>, colors?: DeviceState["colors"]) => void;
+
   setColors: (indices: number[], rgb: [number, number, number]) => void;
 
   setSocd: (pairs: SocdPair[]) => void;
@@ -381,6 +383,13 @@ export default function App() {
 
       write("light", (d) => d.writeLight(light));
 
+    },
+
+    applyLightingPreset: (patch, colors) => {
+      const light = { ...st.light, ...patch };
+      setSt((current) => current && ({ ...current, light, colors: colors ?? current.colors }));
+      if (colors) write("preset-colors", (d) => d.writeAllColors(colors));
+      write("light", (d) => d.writeLight(light));
     },
 
     setColors: (indices, rgb) => {

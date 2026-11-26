@@ -35,14 +35,14 @@ export function useLedPreview(api: Api): (string | undefined)[] {
         }
         if (h[k.i] > 0 && (l.mode === 5 || l.mode === 6 || l.overlay))
           c = (c ?? [0, 0, 0]).map((x, j) => Math.min(255, x + l.c2[j] * h[k.i]));
-        return c ? `rgb(${c.map(Math.round).join(",")})` : undefined;
+        return c && l.brightness ? `rgb(${c.map(x => Math.round(x * l.brightness / 255)).join(",")})` : undefined;
       }));
       for (let i = 0; i < h.length; i++) h[i] = Math.max(0, h[i] - (4 + l.speed * 2) / 255);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [l.mode, l.speed, l.overlay, l.c1, l.c2, colors]);
+  }, [l.mode, l.speed, l.brightness, l.overlay, l.c1, l.c2, colors]);
 
   return frame;
 }

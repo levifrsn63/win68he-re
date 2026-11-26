@@ -30,6 +30,8 @@ The picker includes basic keys, modifiers, media controls, device actions and sa
 
 ## Lighting
 
+Choose a lighting preset to apply its effect and brightness. Per-key layouts also replace the custom color palette. You can adjust the preset afterward, and your sleep timer stays as configured. For example, **Movement Keys** highlights WASD and the arrow cluster, while **Shockwave** sends a violet ripple from pressed keys.
+
 Choose an effect, then adjust brightness and speed where supported. The selected effect determines which color controls are available. Some effects offer a secondary highlight or **Flash on keypress** overlay. Set **Sleep** to dim lighting after inactivity.
 
 For custom per-key colors, select the custom effect and choose a brush color. Select the keys to paint, use **Fill all** for the board, or use **New stroke** to clear the selection before painting another group.

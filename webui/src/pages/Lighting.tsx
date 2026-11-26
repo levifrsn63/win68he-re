@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Api } from "../App";
 import Keyboard from "../components/Keyboard3D";
+import { LIGHTING_PRESETS, matchesPreset } from "../lightingPresets";
 import { useLedPreview } from "../useLedPreview";
 import { ColorInput, Row, Segmented, Slider, Toggle, rgbCss } from "../components/controls";
 
@@ -31,6 +32,22 @@ export default function Lighting({ api }: { api: Api }) {
         onSelect={l.mode === CUSTOM ? paint : undefined}
         color={(i) => preview[i]}
       />
+      <section className="card lighting-presets" aria-labelledby="lighting-presets">
+        <h2 id="lighting-presets">Lighting presets</h2>
+        <div className="lighting-preset-grid">
+          {LIGHTING_PRESETS.map((preset) => <button className="lighting-preset"
+            key={preset.name} aria-label={preset.name} aria-pressed={matchesPreset(preset, st)} onClick={() => {
+              setSel(new Set());
+              api.applyLightingPreset(preset.light, preset.colors);
+            }}>
+            <span className="lighting-swatches" aria-hidden="true">
+              {preset.swatches.map((color, i) => <span key={i} style={{ background: rgbCss(color) }} />)}
+            </span>
+            <strong>{preset.name}</strong>
+            <span>{preset.effect}</span>
+          </button>)}
+        </div>
+      </section>
       <div className="selbar">
         <Segmented options={MODES.map((m, i) => ({ value: i, label: m }))} value={l.mode} onChange={(mode) => { setSel(new Set()); api.setLight({ mode }); }} />
       </div>

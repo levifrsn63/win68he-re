@@ -456,3 +456,15 @@ footer a { color: inherit; }
 @media (max-width: 650px) {
   .manager-heading, .installed-row { align-items: start; flex-direction: column; }
 }
+
+.lighting-presets h2 { margin: 0 0 12px; font-size: 17px; }
+.lighting-preset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 8px; }
+.lighting-preset {
+  display: grid; gap: 4px; text-align: left; padding: 9px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 9px; cursor: pointer;
+}
+.lighting-preset:hover { border-color: var(--line-2); background: var(--panel); }
+.lighting-preset[aria-pressed="true"] { border-color: var(--accent); background: var(--raise); }
+.lighting-preset > span:last-child { color: var(--muted); font-size: 11px; }
+.lighting-swatches { display: flex; gap: 2px; height: 10px; border-radius: 4px; overflow: hidden; margin-bottom: 3px; }
+.lighting-swatches > span { flex: 1; }
