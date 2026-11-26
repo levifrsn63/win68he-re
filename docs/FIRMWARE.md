@@ -4,7 +4,7 @@ This firmware targets the AULA WIN68 HE **SI2828HEARGB** with the stock HID boot
 
 ## Flash from the browser
 
-1. Open the [live configurator](https://racing-khaki-8tp6ebf-levifrsn63s-projects.vercel.app/) in desktop Chrome or Edge and select **Flash**.
+1. Open the [live configurator](https://mirage68.vercel.app/) in desktop Chrome or Edge and select **Flash**.
 2. Select **Use custom firmware 0.6.0**, choose your own compatible application binary, or download AULA stock 3.14.30, unzip it and select the updater EXE. The page reads the stock firmware from the EXE locally and checks its SHA-256 before enabling restore.
 3. Unplug the keyboard. Hold **S + G + C** while plugging it in, then release. If already connected to custom firmware, the Flash tab also offers **Reboot into bootloader** after validating an image.
 4. Select **Connect bootloader**, choose the keyboard in the USB picker, and select **Flash custom firmware** or **Restore stock firmware**.

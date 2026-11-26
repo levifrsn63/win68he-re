@@ -12,6 +12,10 @@ import Lighting from "./pages/Lighting";
 import DevicePage from "./pages/Device";
 import Scripts from "./pages/Scripts";
 import Flash from "./pages/Flash";
+import Connect from "./pages/Connect";
+import Community from "./pages/Community";
+import Profiles from "./pages/Profiles";
+import { makeProfile, writeProfile, type Profile } from "./profiles";
 
 import { demoKeyboard } from "./demo";
 import { FONTS, applyFont, currentFont } from "./fonts";
@@ -22,7 +26,7 @@ const DEMO = new URLSearchParams(location.search).has("demo");
 
 
 
-const TABS = ["Performance", "Keymap", "Lighting", "Scripts", "Device", "Flash"] as const;
+const TABS = ["Performance", "Keymap", "Lighting", "Scripts", "Device", "Profiles", "Flash", "Community"] as const;
 
 type Tab = (typeof TABS)[number];
 
@@ -76,7 +80,18 @@ export default function App() {
 
   const [live, setLive] = useState<Live | null>(null);
 
-  const [tab, setTab] = useState<Tab>("Performance");
+  const [tab, setTab] = useState<Tab>(() => location.hash === "#community" ? "Community"
+    : location.hash === "#profiles" ? "Profiles" : "Performance");
+  const [stagedProfile, setStagedProfile] = useState<Profile | null>(null);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const restoring = useRef(false);
+  const connected = useRef<Device | null>(null);
+  const navigate = (next: Tab) => {
+    const url = new URL(location.href);
+    url.hash = next === "Community" || next === "Profiles" ? next.toLowerCase() : "";
+    history.replaceState(null, "", url);
+    setTab(next);
+  };
   const [flashing, setFlashing] = useState(false);
 
   const [save, setSave] = useState<SaveState>("idle");
@@ -99,12 +114,20 @@ export default function App() {
 
     if (!d) return;
 
-    d.onDisconnect = () => { setDev(null); setSt(null); setLive(null); };
+    d.onDisconnect = () => {
+      if (connected.current !== d) return;
+      connected.current = null;
+      clearTimeout(saveTimer.current);
+      pending.current.clear();
+      setDev(null); setSt(null); setLive(null);
+      setSave("idle");
+    };
 
     try {
 
       setSt(await d.readAll());
 
+      connected.current = d;
       setDev(d);
 
       setErr("");
@@ -142,6 +165,10 @@ export default function App() {
     const tick = async () => {
 
       for (let n = 0; !stop; n++) {
+        if (restoring.current) {
+          await new Promise((resolve) => setTimeout(resolve, 33));
+          continue;
+        }
 
         try {
 
@@ -181,6 +208,7 @@ export default function App() {
 
     saveTimer.current = window.setTimeout(async () => {
 
+      if (connected.current !== dev || restoring.current) return;
       try { await dev.save(); setSave("saved"); } catch { setSave("error"); }
 
     }, 1200);
@@ -193,6 +221,7 @@ export default function App() {
 
     if (!dev) return;
 
+    if (restoring.current) return;
     pending.current.set(kind, fn);
 
     if (flushing.current) return;
@@ -201,7 +230,7 @@ export default function App() {
 
     (async () => {
 
-      while (pending.current.size) {
+      while (connected.current === dev && pending.current.size) {
 
         const [k, f] = pending.current.entries().next().value as [string, (d: Device) => Promise<void>];
 
@@ -222,49 +251,60 @@ export default function App() {
 
 
   const supported = "hid" in navigator;
-  const tabs = <nav className="tabs">
-    {(dev && st ? TABS : ["Performance", "Flash"] as const).map((item) =>
-      <button key={item} disabled={flashing} className={item === tab ? "on" : ""}
-        onClick={() => setTab(item)}>{!dev && item === "Performance" ? "Connect" : item}</button>)}
+  const tabs = <nav className="tabs" aria-label="Configurator">
+    {(dev && st ? TABS : ["Performance", "Profiles", "Flash", "Community"] as const).map((item) =>
+      <button key={item} disabled={flashing || profileBusy} className={item === tab ? "on" : ""}
+        aria-current={item === tab ? "page" : undefined}
+        onClick={() => navigate(item)}>{!dev && item === "Performance" ? "Connect" : item}</button>)}
   </nav>;
+  const status = dev && st ? <div className="shell-status">
+    <span className={`save ${save}`}>{save === "pending" ? "Saving…" : save === "error" ? "Save failed" : save === "saved" ? "Saved" : ""}</span>
+    <span className="status"><span className="dot" />{DEMO ? "Demo" : "Connected"}<span className="muted"> · v{st.info.fw}</span></span>
+  </div> : null;
 
-  if (tab === "Flash") {
-    return <Shell tabs={tabs}>
-      <Flash keyboard={dev} demo={DEMO} onBusy={setFlashing} />
-    </Shell>;
-  }
+  if (tab === "Flash") return <Shell tabs={tabs} right={status}>
+    <Flash keyboard={dev} demo={DEMO} onBusy={setFlashing} />
+  </Shell>;
 
+  if (tab === "Community") return <Shell tabs={tabs} right={status}>
+    <Community onProfile={(profile) => { setStagedProfile(profile); navigate("Profiles"); }} />
+  </Shell>;
 
+  if (tab === "Profiles") return <Shell tabs={tabs} right={status}>
+    <Profiles current={st ? makeProfile(st, travelMm) : null} staged={stagedProfile}
+      stage={setStagedProfile} busy={profileBusy} apply={async (profile) => {
+        if (!dev || !st || connected.current !== dev || restoring.current || flushing.current)
+          throw new Error("Wait for the current keyboard operation to finish and try again.");
+        clearTimeout(saveTimer.current);
+        restoring.current = true;
+        setProfileBusy(true);
+        setSave("pending");
+        try {
+          await writeProfile(dev, profile, st.info.proto);
+          if (connected.current !== dev) throw new Error("Keyboard disconnected during restore.");
+          setSt(await dev.readAll());
+          localStorage.setItem("travelMm", String(profile.travelMm));
+          setTravelMmState(profile.travelMm);
+          setSave("saved");
+        } catch (error) {
+          if (connected.current === dev) {
+            const current = await dev.readAll().catch(() => null);
+            if (current && connected.current === dev) setSt(current);
+          }
+          setSave("error");
+          throw new Error(String(error) + " The restore may be incomplete. Reconnect and apply the profile again.");
+        } finally {
+          restoring.current = false;
+          setProfileBusy(false);
+        }
+      }} />
+  </Shell>;
 
-  if (!dev || !st) {
-
-    return (
-
-      <Shell tabs={tabs}>
-
-        <div className="empty">
-
-          <h1 className="hero">WIN68 HE</h1>
-
-          <p className="muted">{supported ? "Connect a WIN68 HE running the custom firmware."
-            : "Open this page in desktop Chrome or Edge to connect over USB."}</p>
-          <div className="btnrow">
-            <button className="btn primary" disabled={!supported}
-              onClick={() => Device.pick().then(attach).catch((e) => setErr(String(e)))}>Connect keyboard</button>
-            <button className="btn" onClick={() => setTab("Flash")}>Install or restore firmware</button>
-          </div>
-
-          {err && <p className="muted">{err}</p>}
-
-        </div>
-
-      </Shell>
-
-    );
-
-  }
-
-
+  if (!dev || !st) return <Shell tabs={tabs}>
+    <Connect supported={supported} flash={() => navigate("Flash")}
+      connect={() => Device.pick().then(attach).catch((error) => setErr(String(error)))} />
+    {err && <p role="alert" className="err">{err}</p>}
+  </Shell>;
 
   const api: Api = {
 
@@ -329,18 +369,7 @@ export default function App() {
 
     <Shell
 
-      right={
-
-        <>
-
-          <span className={`save ${save}`}>{save === "pending" ? "Saving…" : save === "error" ? "Save failed" : save === "saved" ? "Saved" : ""}</span>
-
-          <span className="status"><span className="dot" />Connected<span className="muted"> · v{st.info.fw}</span></span>
-
-        </>
-
-      }
-
+      right={status}
       tabs={tabs}
 
     >
@@ -372,7 +401,7 @@ function Shell({ children, right, tabs }: { children: React.ReactNode; right?: R
 
       <header>
 
-        <span className="brand">WIN68 HE</span>
+        <span className="brand"><span className="brand-mark" aria-hidden="true" />Mirage<span className="brand-index">68</span></span>
 
         {tabs}
 
@@ -383,6 +412,7 @@ function Shell({ children, right, tabs }: { children: React.ReactNode; right?: R
       </header>
 
       <main>{children}</main>
+      <footer><span>Mirage 68 · WIN68 HE configurator</span><a href="https://github.com/levifrsn63/win68he-re">GitHub</a></footer>
 
     </div>
 

@@ -215,6 +215,15 @@ export class Keyboard {
     await this.request(0x13, [layer, key, 1, code & 0xff, code >> 8]);
   }
 
+  async writeFullKeymap(keymap: number[][]) {
+    for (const [layer, row] of keymap.entries()) {
+      for (let first = 0; first < row.length; first += 28) {
+        const chunk = row.slice(first, first + 28);
+        await this.request(0x13, [layer, first, chunk.length, ...chunk.flatMap((code) => [code & 255, code >> 8])]);
+      }
+    }
+  }
+
   async writeLight(l: LightCfg) { await this.request(0x21, encodeLight(l)); }
 
   async writeColors(colors: [number, number, number][], indices: number[]) {

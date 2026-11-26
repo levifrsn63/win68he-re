@@ -1,4 +1,5 @@
 // Simulated keyboard for ?demo — lets the UI be explored without hardware.
+import { parseBlob } from "./script/compiler";
 import { KEY_COUNT, type DeviceState, type Keyboard } from "./hid";
 
 export function demoKeyboard(): Keyboard {
@@ -31,10 +32,20 @@ export function demoKeyboard(): Keyboard {
       });
       return { travel, down: travel.map((v) => v >= 128) };
     },
-    writeKeys: noop, writeKeymap: noop, writeLight: noop, writeColors: noop, writeAllColors: noop,
-    writeSocd: noop, writeNkro: noop, save: noop, defaults: noop, recalibrate: noop, clearBottom: noop,
+    writeKeys: async (keys: DeviceState["keys"], indices: number[]) => {
+      for (const index of indices) st.keys[index] = { ...keys[index] };
+    },
+    writeKeymap: async (layer: number, key: number, code: number) => { st.keymap[layer][key] = code; },
+    writeFullKeymap: async (keymap: number[][]) => { st.keymap = structuredClone(keymap); },
+    writeLight: async (light: DeviceState["light"]) => { st.light = structuredClone(light); },
+    writeColors: async (colors: DeviceState["colors"], indices: number[]) => {
+      for (const index of indices) st.colors[index] = [...colors[index]];
+    },
+    writeAllColors: async (colors: DeviceState["colors"]) => { st.colors = structuredClone(colors); },
+    writeSocd: async (pairs: DeviceState["socd"]) => { st.socd = structuredClone(pairs); },
+    writeNkro: async (nkro: boolean) => { st.nkro = nkro; }, save: noop, defaults: noop, recalibrate: noop, clearBottom: noop,
     readUsbName: async () => usbName, writeUsbName: async (name: string) => { usbName = name; },
     rebootToBootloader: noop, sensors: async () => [],
-    uploadScripts: async (_b: Uint8Array, p?: (f: number) => void) => { p?.(1); }, runScript: noop, stopScripts: noop,
+    uploadScripts: async (blob: Uint8Array, p?: (f: number) => void) => { st.scripts = parseBlob(blob); p?.(1); }, runScript: noop, stopScripts: noop,
   } as unknown as Keyboard;
 }
