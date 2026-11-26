@@ -19,6 +19,11 @@ export interface KeyboardProps {
   muted?: (i: number) => boolean;
   sub?: (i: number) => string | undefined;
   onKey?: (i: number) => void;
+  showcase?: {
+    progress: () => number;
+    onReady: () => void;
+    onUnavailable: () => void;
+  };
 }
 
 /* ---------------------------------------------------------------------------
@@ -202,13 +207,21 @@ export default function Keyboard3D(props: KeyboardProps) {
 
   useEffect(() => {
     const el = host.current!;
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const showcase = propsRef.current.showcase;
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+    catch (error) {
+      if (!showcase) throw error;
+      showcase.onUnavailable();
+      return;
+    }
+    const pixelRatio = Math.min(devicePixelRatio, showcase ? 1.35 : 2);
+    renderer.setPixelRatio(pixelRatio);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = BG;
+    scene.background = showcase ? new THREE.Color("#191521") : BG;
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environmentIntensity = 0.35;
@@ -320,6 +333,7 @@ export default function Keyboard3D(props: KeyboardProps) {
     });
 
     const view = { yaw: 0, pitch: 0, tYaw: 0, tPitch: 0 };
+    let storyProgress = showcase?.progress() ?? 0;
     const par = { x: 0, y: 0 }, parT = { x: 0, y: 0 };
     let dist = 1000;
     const fit = () => {
@@ -327,8 +341,10 @@ export default function Keyboard3D(props: KeyboardProps) {
       dist = Math.max((CASE_W + 60) / (2 * Math.tan(half) * camera.aspect), (CASE_D * 0.9 + 60) / (2 * Math.tan(half)));
     };
     const place = () => {
-      const yaw = view.yaw + par.x * 0.06;
-      const pitch = THREE.MathUtils.degToRad(50) + view.pitch + par.y * 0.04;
+      if (showcase) storyProgress += (showcase.progress() - storyProgress) * 0.13;
+      const yaw = (showcase ? 0.21 - 0.14 * storyProgress : 0) + view.yaw + par.x * 0.04;
+      const elevation = showcase ? 20 + 24 * storyProgress : 50;
+      const pitch = THREE.MathUtils.degToRad(elevation) + view.pitch + (showcase ? 0 : par.y * 0.04);
       camera.position.set(
         target.x + Math.sin(yaw) * dist * Math.cos(pitch),
         target.y + Math.sin(pitch) * dist,
@@ -339,7 +355,7 @@ export default function Keyboard3D(props: KeyboardProps) {
     const resize = () => {
       const w = el.clientWidth, h = Math.round(w * 0.42);
       renderer.setSize(w, h, false);
-      composer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      composer.setPixelRatio(pixelRatio);
       composer.setSize(w, h);
       bloom.resolution.set(w, h);
       renderer.domElement.style.width = `${w}px`;
@@ -366,7 +382,8 @@ export default function Keyboard3D(props: KeyboardProps) {
     let rotating: { x: number; y: number; yaw: number; pitch: number } | null = null;
     let hover: number | null = null;
     const onDown = (e: PointerEvent) => {
-      if (e.button === 2) { rotating = { x: e.clientX, y: e.clientY, yaw: view.tYaw, pitch: view.tPitch }; return; }
+      if (e.button === 2 && !showcase) { rotating = { x: e.clientX, y: e.clientY, yaw: view.tYaw, pitch: view.tPitch }; return; }
+      if (e.button !== 0) return;
       const i = pick(e);
       if (i === null) return;
       const p = propsRef.current;
@@ -415,6 +432,7 @@ export default function Keyboard3D(props: KeyboardProps) {
     window.addEventListener("pointermove", onWinMove);
 
     let raf = 0;
+    let firstFrame = true;
     const led = new THREE.Color(), capCol = new THREE.Color();
     const loop = () => {
       view.yaw += (view.tYaw - view.yaw) * 0.12;
@@ -455,6 +473,7 @@ export default function Keyboard3D(props: KeyboardProps) {
         drawLegend(k, txt, p.sub?.(i), ink, sel ? CAP_SEL : CAP);
       }
       composer.render();
+      if (firstFrame) { firstFrame = false; showcase?.onReady(); }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -478,5 +497,5 @@ export default function Keyboard3D(props: KeyboardProps) {
     };
   }, []);
 
-  return <div className="kb3d" ref={host} />;
+  return <div className={props.showcase ? "kb3d kb3d-showcase" : "kb3d"} ref={host} />;
 }

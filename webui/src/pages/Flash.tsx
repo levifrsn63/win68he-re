@@ -1,4 +1,6 @@
+import { useConfirmation } from "../components/Confirmation";
 import { useEffect, useState } from "react";
+import FilePicker from "../components/FilePicker";
 import SpotlightCard from "../components/SpotlightCard";
 import type { Keyboard } from "../hid";
 import { CUSTOM_URL, STOCK_URL, flashImage, selectBootloader, validateImage, type FirmwareImage } from "../flash";
@@ -10,6 +12,7 @@ export default function Flash({ keyboard, demo, onBusy, connect, error }: {
   connect: () => Promise<void>;
   error: string;
 }) {
+  const { ask, confirmation } = useConfirmation();
   const [image, setImage] = useState<FirmwareImage | null>(null);
   const [boot, setBoot] = useState<HIDDevice | null>(null);
   const [busy, setBusy] = useState("");
@@ -60,9 +63,10 @@ export default function Flash({ keyboard, demo, onBusy, connect, error }: {
     await prepare(response.arrayBuffer(), true);
   });
 
-  const install = () => {
+  const install = async () => {
     if (!boot?.opened || !image || busy) return;
-    if (!window.confirm("Flash " + image.label + "? This erases saved settings and scripts.")) return;
+    if (!await ask({ title: "Flash " + image.label + "?", action: "Flash firmware",
+      detail: "This erases saved settings and scripts." }) || !boot.opened) return;
     onBusy(true);
     void run("flash", async () => {
       try {
@@ -80,6 +84,7 @@ export default function Flash({ keyboard, demo, onBusy, connect, error }: {
 
   return (
     <div className="page narrow flash-page">
+      {confirmation}
       <div className="section-heading"><h1>Firmware</h1><p>Install Mirage or restore the original AULA firmware.</p></div>
       <SpotlightCard className="flash-connect" spotlightColor="#ad8dff" intensity={0.13} flare={false} proximity={0}>
         <h2>Connect your keyboard</h2>
@@ -97,17 +102,12 @@ export default function Flash({ keyboard, demo, onBusy, connect, error }: {
           <button className="btn primary" disabled={!!busy} onClick={loadCustom}>Use custom firmware 0.6.0</button>
           <a className="btn" href={STOCK_URL} target="_blank" rel="noreferrer">Download AULA stock 3.14.30</a>
         </div>
-        <label className="flash-file">Choose a firmware .bin or the extracted AULA updater .exe
-          <input type="file" accept=".bin,.exe" disabled={!!busy} onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void run("image", async () => {
-              setImage(null);
-              if (file.size > 8 * 1024 * 1024) throw new Error("The selected file is too large.");
-              await prepare(file.arrayBuffer());
-            });
-          }} />
-        </label>
+        <FilePicker title="Choose a firmware image" formats=".bin or extracted AULA updater .exe"
+          accept=".bin,.exe" disabled={!!busy} onFile={(file) => run("image", async () => {
+            setImage(null);
+            if (file.size > 8 * 1024 * 1024) throw new Error("The selected file is too large.");
+            await prepare(file.arrayBuffer());
+          })} />
         <p className="hint">For stock restore, unzip the AULA download and select its .exe. The page extracts and verifies the firmware locally.</p>
         {image && <p>Selected <strong>{image.label}</strong></p>}
       </section>
@@ -118,8 +118,9 @@ export default function Flash({ keyboard, demo, onBusy, connect, error }: {
         {!supported && <p>{demo ? "Open the configurator without demo mode to access USB."
           : "Open this page in desktop Chrome or Edge for USB access."}</p>}
         <div className="btnrow">
-          {!!keyboard && supported && <button className="btn" disabled={!image || !!busy || !!boot} onClick={() => {
-            if (window.confirm("Enter the bootloader? The keyboard will stay in update mode until firmware is installed."))
+          {!!keyboard && supported && <button className="btn" disabled={!image || !!busy || !!boot} onClick={async () => {
+            if (await ask({ title: "Enter the bootloader?", action: "Reboot into bootloader",
+              detail: "The keyboard stays in update mode until firmware is installed." }))
               void run("boot", async () => {
                 await keyboard.rebootToBootloader();
                 setStatus("Bootloader requested. Select Connect bootloader when the keyboard disconnects.");

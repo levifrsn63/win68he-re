@@ -1,4 +1,6 @@
+import { useConfirmation } from "../components/Confirmation";
 import { useState } from "react";
+import FilePicker from "../components/FilePicker";
 import { downloadProfile, PROFILE_LIMIT, readProfile, type Profile } from "../profiles";
 
 export default function Profiles({ current, staged, stage, apply, busy }: {
@@ -8,8 +10,10 @@ export default function Profiles({ current, staged, stage, apply, busy }: {
   apply: (profile: Profile) => Promise<void>;
   busy: boolean;
 }) {
+  const { ask, confirmation } = useConfirmation();
   const [status, setStatus] = useState("");
   return <div className="page profiles-page">
+    {confirmation}
     <div className="section-heading"><h1>Profiles</h1><p>Back up your setup or restore a preset to the keyboard.</p></div>
     <div className="profile-grid">
     <section className="card">
@@ -23,11 +27,8 @@ export default function Profiles({ current, staged, stage, apply, busy }: {
     </section>
     <section className="card">
       <h3>Import settings</h3>
-      <label className="flash-file">Choose a Mirage settings file
-        <input type="file" accept=".json,application/json" disabled={busy} onChange={async (event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (!file) return;
+      <FilePicker title="Choose a Mirage settings file" formats="JSON · up to 64 KB"
+        accept=".json,application/json" disabled={busy} onFile={async (file) => {
           stage(null);
           setStatus("");
           try {
@@ -35,7 +36,6 @@ export default function Profiles({ current, staged, stage, apply, busy }: {
             stage(readProfile(await file.text()));
           } catch (error) { setStatus(String(error)); }
         }} />
-      </label>
       {staged && <>
         <p>Ready to restore · SI2828HEARGB · {staged.travelMm} mm · {staged.settings.scripts.length} saved scripts</p>
         {!!staged.settings.scripts.length && <details>
@@ -43,7 +43,8 @@ export default function Profiles({ current, staged, stage, apply, busy }: {
           {staged.settings.scripts.map((script, i) => <div key={i}><h4>{script.name}</h4><pre>{script.src}</pre></div>)}
         </details>}
         <button className="btn danger" disabled={!current || busy} onClick={async () => {
-          if (!window.confirm("Replace the connected keyboard’s settings and scripts with this profile?")) return;
+          if (!await ask({ title: "Apply this profile?", action: "Replace settings",
+            detail: "This replaces the connected keyboard’s settings and scripts." })) return;
           setStatus("");
           try { await apply(staged); setStatus("Settings restored and saved to the keyboard."); }
           catch (error) { setStatus(String(error)); }

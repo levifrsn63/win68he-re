@@ -22,7 +22,7 @@ Use **Profiles** to export or restore both keymaps, actuation, rapid trigger, li
 
 Use [Community](https://mirage68.vercel.app/community) to exchange exported profiles and script packs. The page reads the latest open share posts from GitHub. Open a preset to review it before applying it. Download shared scripts and import them from the Scripts tab. Posting and comments use a GitHub account.
 
-The landing page uses Glare Hover from [React Bits](https://reactbits.dev/animations/glare-hover). [License](webui/REACT-BITS-LICENSE.md)
+The landing page uses [React Bits](https://reactbits.dev/) for Glare Hover, Animated Content, and Spotlight Card. [License](webui/REACT-BITS-LICENSE.md)
 
 ## A sequence with a second step
 

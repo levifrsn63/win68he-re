@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { decodeShare, encodeShare, listShares, POST_TITLE, REPO, shareFile, type ShareKind } from "../community";
+import FilePicker from "../components/FilePicker";
 import { EXAMPLES } from "../script/examples";
 import { downloadProfile, PROFILE_LIMIT, readProfile, type Profile } from "../profiles";
 
@@ -90,11 +91,8 @@ export default function Community({ onProfile }: { onProfile: (profile: Profile)
         <div className="composer-heading"><h2>New share</h2><button className="link" onClick={() => setCompose(false)}>Close</button></div>
         <p>Attach a JSON export from Profiles or Scripts.</p>
         <label className="flash-file">Post title <input ref={composerTitle} value={title} maxLength={80} onChange={e => setTitle(e.target.value)} /></label>
-        <label className="flash-file">Choose an export <input type="file" accept=".json,application/json"
-          onChange={async event => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (!file) return;
+        <FilePicker title="Choose an export" formats="Settings or script pack · JSON"
+          accept=".json,application/json" onFile={async (file) => {
             setDraft(null);
             setMessage("");
             try {
@@ -102,7 +100,7 @@ export default function Community({ onProfile }: { onProfile: (profile: Profile)
               const item = shareFile(await file.text());
               setDraft({kind: item.kind, payload: await encodeShare(item.text)});
             } catch (error) { setMessage(String(error)); }
-          }} /></label>
+          }} />
         {draft && title.trim() && (postUrl.length < 7500
           ? <a className="btn primary" href={postUrl} target="_blank" rel="noreferrer">Review post on GitHub</a>
           : <><p>Copy this content into a GitHub issue. Keep the title and attachment line intact.</p>

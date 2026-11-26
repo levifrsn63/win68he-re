@@ -1,3 +1,4 @@
+import { useConfirmation } from "../components/Confirmation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Api } from "../App";
 import Keyboard from "../components/Keyboard3D";
@@ -14,6 +15,7 @@ import { Slider } from "../components/controls";
 const STARTER: ScriptSource = { name: EXAMPLES[0].name, src: EXAMPLES[0].src };
 
 export default function Scripts({ api }: { api: Api }) {
+  const { ask, confirmation } = useConfirmation();
   const { st, travelMm } = api;
   const [scripts, setScripts] = useState<ScriptSource[]>(() => (st.scripts.length ? st.scripts : [STARTER]));
   const [cur, setCur] = useState(0);
@@ -80,8 +82,9 @@ export default function Scripts({ api }: { api: Api }) {
     finally { setManagerBusy(false); }
   };
 
-  const readInstalled = () => {
-    if (dirty && !window.confirm("Discard the unsaved editor changes and read the keyboard?")) return;
+  const readInstalled = async () => {
+    if (dirty && !await ask({ title: "Read from the keyboard?", action: "Discard and read",
+      detail: "The unsaved changes in the editor will be discarded." })) return;
     return manage(async () => {
       const loaded = await api.reload();
       resetEditor(loaded.scripts);
@@ -101,9 +104,12 @@ export default function Scripts({ api }: { api: Api }) {
   };
 
   const remove = async (slot = cur, clear = false) => {
-    if (clear && dirty && !window.confirm("Discard the editor drafts as well?")) return;
-    if (!window.confirm(clear ? "Clear all installed scripts and their key bindings?"
-      : "Remove this installed script and its key bindings?")) return;
+    if (!await ask({
+      title: clear ? "Clear installed scripts?" : "Remove this script?",
+      action: clear ? "Clear scripts" : "Remove script",
+      detail: clear && dirty ? "This clears installed scripts, their bindings, and unsaved drafts."
+        : "The affected key bindings will also be removed.",
+    })) return;
     const remaining = clear ? [] : st.scripts.filter((_, i) => i !== slot);
     await manage(async () => {
       if (!await save(remaining)) throw new Error("Could not save the updated script list. See the editor status.");
@@ -130,7 +136,8 @@ export default function Scripts({ api }: { api: Api }) {
           !draft.every((s) => s && typeof s.name === "string" && typeof s.src === "string"))
         throw new Error("Expected a WIN68 HE script backup");
       buildBlob(draft, opt);
-      if (dirty && !window.confirm("Replace the unsaved scripts in the editor?")) return;
+      if (dirty && !await ask({ title: "Replace the editor drafts?", action: "Load file",
+        detail: "The unsaved scripts in the editor will be discarded." })) return;
       setScripts(draft.map(({ name, src }) => ({ name, src })));
       setCur(0);
       setStatus("Backup loaded. Save to write it to the keyboard.");
@@ -206,6 +213,7 @@ export default function Scripts({ api }: { api: Api }) {
 
   return (
     <div className="page">
+      {confirmation}
       <section className="card script-manager" aria-labelledby="installed-scripts">
         <div className="manager-heading">
           <div><h2 id="installed-scripts">Installed scripts</h2>

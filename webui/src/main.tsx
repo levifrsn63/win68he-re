@@ -1,7 +1,6 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import Home from "./pages/Home";
 import "@fontsource-variable/mona-sans/standard.css";
 import "@fontsource-variable/instrument-sans/standard.css";
 import "@fontsource-variable/schibsted-grotesk/wght.css";
@@ -11,6 +10,8 @@ import "@fontsource-variable/manrope/wght.css";
 import "@fontsource-variable/bricolage-grotesque/standard.css";
 import { applyFont } from "./fonts";
 import "./styles.css";
+
+const Home = lazy(() => import("./pages/Home"));
 
 applyFont();
 
@@ -22,6 +23,6 @@ if (home && path === "") history.replaceState(null, "", "/home" + location.searc
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {home ? <Home /> : <App />}
+    {home ? <Suspense fallback={null}><Home /></Suspense> : <App />}
   </StrictMode>,
 );
