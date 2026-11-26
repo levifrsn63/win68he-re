@@ -1,10 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { decodeShare, encodeShare, listShares, POST_TITLE, REPO, shareFile, type ShareKind } from "../community";
 import { downloadProfile, PROFILE_LIMIT, readProfile, type Profile } from "../profiles";
 
 export default function Community({ onProfile }: { onProfile: (profile: Profile) => void }) {
   const [posts, setPosts] = useState<Awaited<ReturnType<typeof listShares>> | null>(null);
   const [filter, setFilter] = useState<ShareKind | "all">("all");
+  const [query, setQuery] = useState("");
+  const [compose, setCompose] = useState(false);
+  const composerTitle = useRef<HTMLInputElement>(null);
+  const openComposer = () => {
+    setCompose(true);
+    requestAnimationFrame(() => composerTitle.current?.focus());
+  };
   const [title, setTitle] = useState("");
   const [draft, setDraft] = useState<{kind: ShareKind; payload: string} | null>(null);
   const [message, setMessage] = useState("");
@@ -19,19 +26,33 @@ export default function Community({ onProfile }: { onProfile: (profile: Profile)
   const body = draft ? "Describe your setup here.\n\nmirage68:" + draft.payload : "";
   const postTitle = draft ? POST_TITLE[draft.kind] + " " + title.trim() : "";
   const postUrl = REPO + "/issues/new?" + new URLSearchParams({ title: postTitle, body });
-  const visible = posts?.filter((post) => filter === "all" || filter === post.kind);
+  const needle = query.trim().toLowerCase();
+  const visible = posts?.filter((post) => (filter === "all" || filter === post.kind) &&
+    (post.title + " " + post.author).toLowerCase().includes(needle));
 
   return <div className="page community-page">
-    <div className="section-heading"><h1>Community exchange</h1><p>Find a preset for your board or share a setup of your own.</p></div>
-    <div className="community-grid">
-      <section className="card">
-        <div className="community-heading"><h3>Latest shares</h3><label>Show <select value={filter}
-          onChange={e => setFilter(e.target.value as typeof filter)}>
-          <option value="all">All</option><option value="profile">Presets</option><option value="scripts">Scripts</option>
-        </select></label></div>
-        {loadError && <p role="status">{loadError} <a href={REPO + "/issues"}>Open GitHub issues</a></p>}
-        {!posts && !loadError && <p role="status">Loading community posts…</p>}
-        {visible?.length === 0 && <p className="muted">No matching shares yet.</p>}
+    <div className="library-header">
+      <div><h1>Community</h1><p>Browse presets and script packs for the WIN68 HE.</p></div>
+      <button className="btn primary" onClick={openComposer}>Share a setup</button>
+    </div>
+    <div className={compose ? "community-workspace composing" : "community-workspace"}>
+      <section className="community-feed" aria-label="Shared setups">
+        <div className="feed-tools">
+          <div className="feed-filters" aria-label="Filter by type">
+            {([["all", "All"], ["profile", "Presets"], ["scripts", "Script packs"]] as const).map(([value, label]) =>
+              <button key={value} className={filter === value ? "active" : ""} aria-pressed={filter === value}
+                onClick={() => setFilter(value)}>{label}</button>)}
+          </div>
+          <input type="search" aria-label="Search shares" placeholder="Search shares" value={query}
+            onChange={(event) => setQuery(event.target.value)} />
+        </div>
+        {loadError && <div className="feed-state"><p role="status">{loadError}</p><a href={REPO + "/issues"}>Browse on GitHub</a></div>}
+        {!posts && !loadError && <div className="feed-state"><p role="status">Loading community posts…</p></div>}
+        {visible?.length === 0 && <div className="feed-state">
+          <h2>{posts?.length ? "No matching shares" : "No shares yet"}</h2>
+          <p>{posts?.length ? "Try another search or filter." : "Share a preset or script pack to start the collection."}</p>
+          {!posts?.length && <button className="btn" onClick={openComposer}>Share a setup</button>}
+        </div>}
         {visible?.map(post => <article className="exchange-item" key={post.number}>
           <div><h4>{post.title || "Untitled share"}</h4>
             <p className="hint">{post.kind === "profile" ? "Preset" : "Scripts"} · @{post.author}</p></div>
@@ -47,11 +68,12 @@ export default function Community({ onProfile }: { onProfile: (profile: Profile)
             <a href={post.url} className="btn" target="_blank" rel="noreferrer">Discuss ({post.comments})</a>
           </div>
         </article>)}
+        {!compose && message && <p role="status">{message}</p>}
       </section>
-      <section className="card">
-        <h3>Share a preset or script pack</h3>
-        <p>Start with a JSON export from Profiles or Scripts. GitHub handles public posting and comments.</p>
-        <label className="flash-file">Post title <input value={title} maxLength={80} onChange={e => setTitle(e.target.value)} /></label>
+      {compose && <section className="share-composer" aria-label="New share">
+        <div className="composer-heading"><h2>New share</h2><button className="link" onClick={() => setCompose(false)}>Close</button></div>
+        <p>Attach a JSON export from Profiles or Scripts.</p>
+        <label className="flash-file">Post title <input ref={composerTitle} value={title} maxLength={80} onChange={e => setTitle(e.target.value)} /></label>
         <label className="flash-file">Choose an export <input type="file" accept=".json,application/json"
           onChange={async event => {
             const file = event.currentTarget.files?.[0];
@@ -71,8 +93,9 @@ export default function Community({ onProfile }: { onProfile: (profile: Profile)
             <textarea readOnly aria-label="Post title and body" value={postTitle + "\n\n" + body} />
             <a className="btn primary" href={REPO + "/issues/new?" + new URLSearchParams({title: postTitle})}
               target="_blank" rel="noreferrer">Open GitHub issue draft</a></>)}
+        <p className="hint">Review and publish the post on GitHub.</p>
         {message && <p role="status">{message}</p>}
-      </section>
+      </section>}
     </div>
   </div>;
 }

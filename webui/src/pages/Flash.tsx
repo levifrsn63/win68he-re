@@ -77,6 +77,7 @@ export default function Flash({ keyboard, demo, onBusy }: {
 
   return (
     <div className="page narrow flash-page">
+      <div className="section-heading"><h1>Firmware</h1><p>Install Mirage or restore the original AULA firmware.</p></div>
       <section className="card">
         <h3>Firmware image</h3>
         <p>For the wired AULA WIN68 HE SI2828HEARGB. Check the model on the keyboard or its packaging.</p>

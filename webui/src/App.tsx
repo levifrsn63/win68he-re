@@ -32,6 +32,14 @@ type Tab = (typeof TABS)[number];
 
 
 
+const WORKSPACE_TITLES = {
+  Performance: ["Performance", "Adjust how each key actuates and resets."],
+  Keymap: ["Keymap", "Assign key actions to the base and Fn layers."],
+  Lighting: ["Lighting", "Set the effect, color, and brightness of your board."],
+  Scripts: ["Scripts", "Write, preview, and save on-keyboard actions."],
+  Device: ["Device", "Firmware, calibration, and USB settings."],
+} as const;
+
 export interface Live { travel: number[]; down: boolean[] }
 
 
@@ -301,7 +309,7 @@ export default function App() {
   </Shell>;
 
   if (!dev || !st) return <Shell tabs={tabs}>
-    <Connect supported={supported} flash={() => navigate("Flash")}
+    <Connect supported={supported} flash={() => navigate("Flash")} profiles={() => navigate("Profiles")}
       connect={() => Device.pick().then(attach).catch((error) => setErr(String(error)))} />
     {err && <p role="alert" className="err">{err}</p>}
   </Shell>;
@@ -374,6 +382,11 @@ export default function App() {
 
     >
 
+      <div className="device-workspace">
+      <div className="workspace-heading">
+        <h1>{WORKSPACE_TITLES[tab][0]}</h1>
+        <p>{WORKSPACE_TITLES[tab][1]}</p>
+      </div>
       {tab === "Performance" && <Performance api={api} />}
 
       {tab === "Keymap" && <Keymap api={api} />}
@@ -382,6 +395,7 @@ export default function App() {
 
       {tab === "Scripts" && <Scripts api={api} />}
       {tab === "Device" && <DevicePage api={api} />}
+      </div>
 
       {err && <p className="err">{err}</p>}
 

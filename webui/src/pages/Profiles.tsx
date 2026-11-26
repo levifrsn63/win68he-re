@@ -9,8 +9,9 @@ export default function Profiles({ current, staged, stage, apply, busy }: {
   busy: boolean;
 }) {
   const [status, setStatus] = useState("");
-  return <div className="page narrow">
+  return <div className="page profiles-page">
     <div className="section-heading"><h1>Profiles</h1><p>Back up your setup or restore a preset to the keyboard.</p></div>
+    <div className="profile-grid">
     <section className="card">
       <h3>Export settings</h3>
       <p>Includes both keymap layers, actuation and rapid trigger, RGB, SOCD, rollover, switch travel and saved scripts.</p>
@@ -51,5 +52,6 @@ export default function Profiles({ current, staged, stage, apply, busy }: {
       </>}
       {status && <p role="status">{status}</p>}
     </section>
+    </div>
   </div>;
 }

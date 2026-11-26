@@ -1,24 +1,24 @@
 :root {
-  --ifm-color-primary: #185c72;
-  --ifm-color-primary-dark: #165366;
-  --ifm-color-primary-darker: #144e61;
-  --ifm-color-primary-darkest: #114050;
-  --ifm-color-primary-light: #1a657e;
-  --ifm-color-primary-lighter: #1c6a84;
-  --ifm-color-primary-lightest: #1f7895;
+  --ifm-color-primary: #5c4296;
+  --ifm-color-primary-dark: #533b87;
+  --ifm-color-primary-darker: #4c367d;
+  --ifm-color-primary-darkest: #3f2d67;
+  --ifm-color-primary-light: #6549a5;
+  --ifm-color-primary-lighter: #6d4fb3;
+  --ifm-color-primary-lightest: #7b59c5;
   --ifm-heading-font-weight: 700;
   --ifm-font-family-base: system-ui, sans-serif;
   --ifm-code-font-size: 94%;
 }
 
 [data-theme="dark"] {
-  --ifm-color-primary: #79d3e4;
-  --ifm-color-primary-dark: #55c7dc;
-  --ifm-color-primary-darker: #43c1d8;
-  --ifm-color-primary-darkest: #259fb7;
-  --ifm-color-primary-light: #9ddfec;
-  --ifm-color-primary-lighter: #afe5f0;
-  --ifm-color-primary-lightest: #e4f6fa;
+  --ifm-color-primary: #caafff;
+  --ifm-color-primary-dark: #bd9cf7;
+  --ifm-color-primary-darker: #b38bed;
+  --ifm-color-primary-darkest: #9870d8;
+  --ifm-color-primary-light: #dac7ff;
+  --ifm-color-primary-lighter: #e3d6ff;
+  --ifm-color-primary-lightest: #f4ebff;
 }
 
 /* Keep the search input's hidden text measurement out of the mobile scroll area. */
@@ -26,3 +26,13 @@
   max-width: 1px;
   overflow: hidden;
 }
+
+[data-theme="dark"] {
+  --ifm-background-color: #09090b;
+  --ifm-background-surface-color: #141317;
+  --ifm-navbar-background-color: #111015;
+  --ifm-toc-border-color: #292730;
+}
+
+.markdown h1 { letter-spacing: -.045em; }
+.markdown h2 { letter-spacing: -.025em; }
