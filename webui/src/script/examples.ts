@@ -206,6 +206,38 @@ on press { run strafe }
 on release { kill strafe; release all }
 `,
   },
+  {
+    name: "Lurch strafing",
+    about: "StrafeHelper's Lurch Strafing, ported exactly: while the bound key is held, the movement keys you hold are pressed for 10 ms, released, then up for 5 ms. Snap tap on: only the last-pressed key of each axis.",
+    src: `// Lurch strafing (StrafeHelper). Hold the bound key to spam the movement keys you hold:
+//   down 10 ms (SPAM_DELAY_MS), up 5 ms (SPAM_KEY_DOWN_DURATION), repeated.
+// Snap tap is on: of A and D only the last one pressed counts, the same for W and S.
+global last_x
+global last_y
+
+main {
+  if pressed(a) { last_x = 1 }
+  if pressed(d) { last_x = 2 }
+  if pressed(w) { last_y = 1 }
+  if pressed(s) { last_y = 2 }
+}
+
+combo lurch {
+  loop {
+    if key(a) and (not key(d) or last_x == 1) { press a }
+    if key(d) and (not key(a) or last_x == 2) { press d }
+    if key(w) and (not key(s) or last_y == 1) { press w }
+    if key(s) and (not key(w) or last_y == 2) { press s }
+    wait 10ms
+    release all
+    wait 5ms
+  }
+}
+
+on press { run lurch }
+on release { kill lurch; release all }
+`,
+  },
 ];
 
 export const REFERENCE: [string, string][] = [

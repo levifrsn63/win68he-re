@@ -163,6 +163,16 @@ on release { kill spin }`);
   });
 
 
+  test("Lurch strafing: held movement keys are pressed, then released, in 10 ms / 5 ms cycles", () => {
+    const a = keyIndex("a") as number;
+    const prog = COMPILE(EXAMPLES.find((e) => e.name === "Lurch strafing")!.src);
+    const s = new ScriptSim(prog, keyIndex("c") ?? 0, { held: () => true, travel: () => 0, keyDown: (k) => k === a });
+    s.start(0, true);
+    settle(s);
+    assert.ok(downs(s).includes(A), "A is pressed while held");
+    assert.ok(s.events.some((e) => !e.down && e.code === A), "A is released in the 5 ms gap");
+  });
+
   console.log("errors");
   const expectError = (name: string, src: string, text: RegExp) =>
     test(name, () => {
