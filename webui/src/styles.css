@@ -590,7 +590,8 @@ html.desk #root { height: 100vh; }
 .desk-app { height: 100vh; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--bg); }
 .desk-top { display: flex; align-items: stretch; height: 40px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .desk-top .desktop-bar { flex: 1; height: 40px; }
-.desk-top .desktop-bar .drag::after { content: "WIN68 HE"; display: block; line-height: 40px; padding-left: 14px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
+.desk-top .desktop-bar .drag { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 14px; }
+.desk-title { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
 .desk-status { display: flex; align-items: center; gap: 8px; padding-right: 12px; font-size: 12px; color: var(--muted); }
 .desk-status .status, .desk-status .save { white-space: nowrap; }
 .desk-status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
@@ -625,10 +626,10 @@ html.desk .pill { background: var(--surface-2); border-color: var(--line-2); col
 /* ============================================================ desktop: acrylic surfaces (the window backdrop shows through) */
 html.desk, html.desk body, html.desk #root { background: transparent; }
 /* Dark frosted glass: a dark tint over the acrylic keeps the text readable whatever is behind the window. */
-html.desk { --bg: rgba(10, 11, 15, .9); --surface: rgba(255, 255, 255, .045); --surface-2: rgba(255, 255, 255, .075); --line: rgba(255, 255, 255, .08); --line-2: rgba(255, 255, 255, .15); }
-.desk-app { background: rgba(10, 11, 15, .86); border: 0; }
-.desk-top { background: rgba(10, 11, 15, .5); border-bottom: 1px solid var(--line); }
-.desk-side { background: rgba(10, 11, 15, .42); border-right: 1px solid var(--line); }
+html.desk { --bg: #0c0d11; --surface: rgba(255, 255, 255, .045); --surface-2: rgba(255, 255, 255, .075); --line: rgba(255, 255, 255, .08); --line-2: rgba(255, 255, 255, .15); }
+.desk-app { background: #0c0d11; border: 0; }
+.desk-top { background: #0c0d11; border-bottom: 1px solid #1d2028; }
+.desk-side { background: #0c0d11; border-right: 1px solid #1d2028; }
 html.desk .desk-main .card, html.desk .desk-main .panel, html.desk .desk-main .cols .panel {
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
   backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);

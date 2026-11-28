@@ -345,14 +345,14 @@ export function Footer() {
 }
 
 /** Custom window bar, only inside the desktop app: drag area and our own minimise, maximise, close. */
-function DesktopBar() {
+function DesktopBar({ children }: { children?: React.ReactNode }) {
   const send = (action: string) => {
     const wv = (globalThis as unknown as { chrome?: { webview?: { postMessage(m: string): void } } }).chrome?.webview;
     wv?.postMessage(JSON.stringify({ cmd: "win", action }));
   };
   return (
     <div className="desktop-bar">
-      <div className="drag" onMouseDown={(e) => { if (e.button === 0) send("drag"); }} onDoubleClick={() => send("max")} />
+      <div className="drag" onMouseDown={(e) => { if (e.button === 0) send("drag"); }} onDoubleClick={() => send("max")}>{children}</div>
       <button aria-label="Minimise" onClick={() => send("min")}><VscChromeMinimize /></button>
       <button aria-label="Maximise" onClick={() => send("max")}><VscChromeMaximize /></button>
       <button aria-label="Close" className="close" onClick={() => send("close")}><VscChromeClose /></button>
@@ -371,8 +371,10 @@ function DeskShell({ children, right, route, go, busy }: {
   return (
     <div className="desk-app">
       <div className="desk-top">
-        <DesktopBar />
-        <div className="desk-status">{right}</div>
+        <DesktopBar>
+          <span className="desk-title">WIN68 HE</span>
+          <div className="desk-status">{right}</div>
+        </DesktopBar>
       </div>
       <div className="desk-body">
         <aside className="desk-side">

@@ -380,8 +380,8 @@ static void apply_window_look(HWND h)
     DwmSetWindowAttribute(h, 20, &dark, sizeof dark);            // DWMWA_USE_IMMERSIVE_DARK_MODE
     const DWORD round = 2;
     DwmSetWindowAttribute(h, 33, &round, sizeof round);          // DWMWA_WINDOW_CORNER_PREFERENCE: round
-    const COLORREF none = 0xFFFFFFFE;
-    DwmSetWindowAttribute(h, 34, &none, sizeof none);            // DWMWA_BORDER_COLOR: none
+    const COLORREF edge = RGB(12, 13, 17);   // border drawn in the page colour, so it disappears into the window
+    DwmSetWindowAttribute(h, 34, &edge, sizeof edge);            // DWMWA_BORDER_COLOR: page colour
     const DWORD acrylic = 3;
     DwmSetWindowAttribute(h, 38, &acrylic, sizeof acrylic);      // DWMWA_SYSTEMBACKDROP_TYPE: transient (acrylic)
 }
