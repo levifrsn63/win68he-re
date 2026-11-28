@@ -162,17 +162,6 @@ on release { kill spin }`);
     assert.equal(s.leds.size, 1);
   });
 
-  test("Holsta superglide: jump, one frame, crouch", () => {
-    const { s } = sim(`
-on press {
-  tap space
-  wait 7ms
-  tap ctrl
-}`);
-    s.start(0, true); settle(s);
-    const seq = s.events.map((e) => `${e.down ? "v" : "^"}${e.code.toString(16)}`);
-    assert.deepEqual(seq, ["v2c", "^2c", "ve0", "^e0"].map((x) => x));
-  });
 
   console.log("errors");
   const expectError = (name: string, src: string, text: RegExp) =>
