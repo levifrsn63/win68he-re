@@ -1,18 +1,85 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Api } from "../App";
+import type { ScriptSource } from "../script/compiler";
 import { KEYS } from "../components/Keyboard";
 import { Row, Segmented, Slider, Toggle } from "../components/controls";
-import { CFG_DEFAULTS, CFG_SCRIPT_NAMES, cfgFromText, cfgScripts, cfgToText, keyNameOf, type CfgSettings } from "../cfg";
+import { CFG_DEFAULTS, CFG_SCRIPT_NAMES, cfgFromText, cfgScripts, cfgToText, type CfgSettings } from "../cfg";
 import { buildBlob, ScriptError } from "../script/compiler";
 import { KC_SCRIPT, SCRIPT_MAX, SCRIPT_PROTO_V4 } from "../script/opcodes";
 import { keyIndex } from "../script/keynames";
+import { useLive } from "../live";
 
 const STORE = "cfg";
+
+/** Browser key code -> the name the scripts use. Same mapping as the Scripts preview. */
+const ALIASES: Record<string, string> = {
+  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+  Escape: "esc", ControlLeft: "ctrl", ControlRight: "rctrl", ShiftLeft: "shift",
+  ShiftRight: "rshift", AltLeft: "alt", AltRight: "ralt", MetaLeft: "win", MetaRight: "rwin",
+  BracketLeft: "lbracket", BracketRight: "rbracket", Space: "space", Backquote: "grave",
+  Enter: "enter", Backspace: "bksp", Tab: "tab", CapsLock: "caps",
+};
+
+/** The modifiers by their `key` value, for browsers that send no usable `code`. */
+const MODIFIERS: Record<string, [string, string]> = {
+  Control: ["ctrl", "rctrl"], Shift: ["shift", "rshift"], Alt: ["alt", "ralt"], AltGraph: ["ralt", "ralt"], Meta: ["win", "rwin"],
+};
+
+/** Keys that do a job of their own. A feature bound to one of them takes that job away. */
+const TYPING_KEYS = new Set(["ctrl", "rctrl", "shift", "rshift", "alt", "ralt", "win", "rwin", "space", "enter", "esc", "tab", "bksp", "caps"]);
+
+function nameFromEvent(e: KeyboardEvent): string | null {
+  const modifier = MODIFIERS[e.key];
+  if (modifier) {
+    const right = e.code.startsWith("Right") || e.location === 2;
+    const name = right ? modifier[1] : modifier[0];
+    return keyIndex(name) !== undefined ? name : null;
+  }
+  const letter = /^Key([A-Z])$/.exec(e.code);
+  const digit = /^Digit([0-9])$/.exec(e.code);
+  const name = letter ? letter[1].toLowerCase() : digit ? digit[1] : ALIASES[e.code] ?? e.code.toLowerCase();
+  return keyIndex(name) !== undefined ? name : null;
+}
+
+/** StrafeHelper's rebind button: click, press the key you want, Escape cancels. */
+function KeyListener({ name, onPick }: { name: string; onPick: (name: string) => void }) {
+  const [listening, setListening] = useState(false);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!listening) return;
+    const down = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === "Escape") { setListening(false); setNote(""); return; }
+      const picked = nameFromEvent(e);
+      if (picked) { onPick(picked); setListening(false); setNote(""); }
+      else setNote("That key is not on this keyboard.");
+    };
+    window.addEventListener("keydown", down, true);
+    return () => window.removeEventListener("keydown", down, true);
+  }, [listening, onPick]);
+  const label = KEYS[keyIndex(name) ?? -1]?.label ?? name.toUpperCase();
+  return (
+    <span className="cfg-listener">
+      <button type="button" className={listening ? "chip on" : "chip"} onClick={() => { setNote(""); setListening(!listening); }}>
+        {listening ? "Press a key…" : label}
+      </button>
+      {note && <span className="hint">{note}</span>}
+    </span>
+  );
+}
 
 function load(): CfgSettings {
   try {
     const raw = localStorage.getItem(STORE);
-    return raw ? { ...CFG_DEFAULTS, ...JSON.parse(raw) } : CFG_DEFAULTS;
+    if (!raw) return CFG_DEFAULTS;
+    const saved = JSON.parse(raw);
+    // merge each feature, so settings saved before a new option existed keep its default
+    const merged: CfgSettings = { ...CFG_DEFAULTS };
+    for (const k of Object.keys(CFG_DEFAULTS) as (keyof CfgSettings)[]) {
+      merged[k] = typeof CFG_DEFAULTS[k] === "object" ? { ...CFG_DEFAULTS[k], ...saved[k] } as never : (saved[k] ?? CFG_DEFAULTS[k]);
+    }
+    return merged;
   } catch { return CFG_DEFAULTS; }
 }
 
@@ -20,7 +87,6 @@ function load(): CfgSettings {
 export default function Cfg({ api }: { api: Api }) {
   const { st } = api;
   const [c, setC] = useState<CfgSettings>(load);
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const supported = st.info.proto >= SCRIPT_PROTO_V4;
@@ -29,11 +95,7 @@ export default function Cfg({ api }: { api: Api }) {
     setC(next);
     localStorage.setItem(STORE, JSON.stringify(next));
   };
-  const keys = KEYS;
-  const keyOptions = keys.map((k) => ({ value: k.i, label: k.label }));
-  const indexOf = (name: string) => keyIndex(name) ?? 0;
-  const setKey = (field: "trigger" | "key" | "bind", owner: "lurch" | "turboLoot" | "turboJump" | "superglide", i: number) => {
-    const name = keyNameOf(i, keys);
+  const setKeyName = (field: "trigger" | "key" | "bind", owner: "lurch" | "turboLoot" | "turboJump" | "superglide", name: string) => {
     if (owner === "lurch") set({ ...c, lurch: { ...c.lurch, [field]: name } });
     else if (owner === "turboLoot") set({ ...c, turboLoot: { ...c.turboLoot, [field]: name } });
     else if (owner === "turboJump") set({ ...c, turboJump: { ...c.turboJump, [field]: name } });
@@ -53,30 +115,92 @@ export default function Cfg({ api }: { api: Api }) {
     return other ? other.name : null;
   };
 
+  const [steps, setSteps] = useState<{ ok: boolean; text: string }[]>([]);
+  const live = useLive();
+  const pressed = KEYS.filter((k, i) => live?.down[i]).map((k) => k.label);
+
+  /**
+   * Writes the enabled features and reads everything back. Scripts keep their keys even when the list changes:
+   * keys follow their scripts to new slots, and keys of removed cfg scripts get their normal key back.
+   */
   const apply = async () => {
+    const log: { ok: boolean; text: string }[] = [];
+    const say = (ok: boolean, text: string) => { log.push({ ok, text }); setSteps([...log]); };
     setBusy(true);
-    setMessage("");
+    setSteps([]);
     try {
       if (!supported) throw new Error("Macros need firmware 0.9.0 or later. Update it on the Firmware page.");
-      const drafts = [...st.scripts];
-      const slots: { slot: number; key: number }[] = [];
-      for (const item of cfgScripts(c)) {
-        let i = drafts.findIndex((s) => s.name === item.name);
-        if (i < 0) {
-          if (drafts.length >= SCRIPT_MAX) throw new Error(`The keyboard holds ${SCRIPT_MAX} scripts. Remove one on the Scripts page first.`);
-          drafts.push({ name: item.name, src: item.src });
-          i = drafts.length - 1;
-        } else drafts[i] = { name: item.name, src: item.src };
-        const k = item.bind ? keyIndex(item.bind) : undefined;
-        if (k !== undefined) slots.push({ slot: i, key: k });
+      const items = cfgScripts(c);
+      say(true, c.master ? `${items.length} feature${items.length === 1 ? "" : "s"} enabled` : "All cfg features are off");
+
+      // scripts that are not cfg's stay in their order; remember where each one moves
+      const oldToNew = new Map<number, number>();
+      const drafts: ScriptSource[] = [];
+      st.scripts.forEach((sc, old) => {
+        if (CFG_SCRIPT_NAMES.includes(sc.name)) return;
+        oldToNew.set(old, drafts.length);
+        drafts.push({ name: sc.name, src: sc.src });
+      });
+      // enabled cfg scripts go at the end
+      const bindings: { name: string; key: number; bind: string; slot: number }[] = [];
+      for (const item of items) {
+        if (drafts.length >= SCRIPT_MAX) throw new Error(`The keyboard holds ${SCRIPT_MAX} scripts. Remove one on the Scripts page first.`);
+        const slot = drafts.length;
+        drafts.push({ name: item.name, src: item.src });
+        if (item.bind) {
+          const k = keyIndex(item.bind);
+          if (k === undefined) throw new Error(`“${item.bind}” is not a key on this keyboard.`);
+          bindings.push({ name: item.name, key: k, bind: item.bind, slot });
+        } else say(true, `${item.name.replace("CFG · ", "")} watches its key (not bound)`);
       }
       const blob = buildBlob(drafts, { travelMm: api.travelMm });
+      say(true, `Compiled ${drafts.length} scripts (${blob.length} bytes)`);
+
+      const map = await api.dev.readKeymap();
       await api.dev.uploadScripts(blob);
+      const back = await api.dev.readScripts();
+      const same = drafts.length === back.length && drafts.every((d, i) => back[i]?.name === d.name && back[i]?.src === d.src);
+      say(same, same ? "Keyboard stored the scripts, read back identical" : "Keyboard copy differs from what was sent");
+      if (!same) throw new Error("The keyboard did not keep the scripts. Try Apply again.");
       api.rememberScripts(drafts);
-      for (const s of slots) api.setKeymap(0, s.key, KC_SCRIPT | s.slot);
-      setMessage("Applied to the keyboard.");
+
+      // every key that pointed at a script: follow it to its new slot, or give back its normal key
+      for (let k = 0; k < KEYS.length; k++) {
+        const v = map[0][k];
+        if ((v & 0xff00) !== KC_SCRIPT) continue;
+        const to = oldToNew.get(v & 0xff);
+        const target = to !== undefined ? KC_SCRIPT | to : KEYS[k].hid;
+        if (target !== v) {
+          await api.dev.writeKeymap(0, k, target);
+          api.setKeymap(0, k, target);
+          say(true, to !== undefined ? `${KEYS[k].label} follows its script` : `${KEYS[k].label} back to its normal key (no feature binds it now)`);
+        }
+      }
+      for (const bd of bindings) {
+        await api.dev.writeKeymap(0, bd.key, KC_SCRIPT | bd.slot);
+        api.setKeymap(0, bd.key, KC_SCRIPT | bd.slot);
+      }
+      const after = await api.dev.readKeymap();
+      for (const bd of bindings) {
+        const ok = after[0][bd.key] === (KC_SCRIPT | bd.slot);
+        say(ok, `${bd.bind.toUpperCase()} → ${bd.name.replace("CFG · ", "")}${ok ? "" : " (not stored)"}`);
+      }
+
+      // SnapTap is the keyboard's SOCD: last input wins, on W/S and on A/D (SOCD slots 0 and 1)
+      const socd = [...st.socd];
+      const snapPair = (x: string, y: string) => ({ a: keyIndex(x) ?? 255, b: keyIndex(y) ?? 255, mode: 1 });
+      const off = { a: 255, b: 255, mode: 0 };
+      socd[0] = c.master && c.snapTap ? snapPair("w", "s") : off;
+      socd[1] = c.master && c.snapTap ? snapPair("a", "d") : off;
+      await api.dev.writeSocd(socd);
+      const socdBack = await api.dev.readSocd(st.socd.length);
+      const socdOk = [0, 1].every((i) => socdBack[i].a === socd[i].a && socdBack[i].b === socd[i].b && socdBack[i].mode === socd[i].mode);
+      say(socdOk, c.master && c.snapTap ? "SnapTap on: W/S and A/D, last input wins" : "SnapTap off: W/S and A/D back to normal");
+      if (!socdOk) throw new Error("The keyboard did not keep the SnapTap pairs.");
+      api.setSocd(socd);
+      say(true, "Done");
     } catch (e) {
-      setMessage(e instanceof ScriptError ? e.message : String((e as Error).message ?? e));
+      say(false, e instanceof ScriptError ? e.message : String((e as Error).message ?? e));
     } finally { setBusy(false); }
   };
 
@@ -88,8 +212,8 @@ export default function Cfg({ api }: { api: Api }) {
   };
 
   const importCfg = async (f: File) => {
-    try { set(cfgFromText(await f.text(), c)); setMessage("Loaded config.cfg. Apply to put it on the keyboard."); }
-    catch { setMessage("That file is not a config.cfg."); }
+    try { set(cfgFromText(await f.text(), c)); setSteps([{ ok: true, text: "Loaded config.cfg. Press Apply to put it on the keyboard." }]); }
+    catch { setSteps([{ ok: false, text: "That file is not a config.cfg." }]); }
   };
 
   const keyRow = (label: string, owner: "lurch" | "turboLoot" | "turboJump" | "superglide", field: "trigger" | "key" | "bind", name: string, self: string) => {
@@ -97,9 +221,10 @@ export default function Cfg({ api }: { api: Api }) {
     return (
       <div className="cfg-key">
         <span className="cfg-label">{label}</span>
-        <select aria-label={label} value={indexOf(name)} onChange={(e) => setKey(field, owner, Number(e.target.value))}>
-          {keyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <KeyListener name={name} onPick={(picked) => setKeyName(field, owner, picked)} />
+        {TYPING_KEYS.has(name) && (
+          <span className="err-inline cfg-warn">{name.toUpperCase()} stops doing its own job while a feature uses it. Pick another key unless you want that.</span>
+        )}
         {conflict && <span className="err-inline">Conflict: “{name}” is also used by {conflict}</span>}
       </div>
     );
@@ -135,6 +260,23 @@ export default function Cfg({ api }: { api: Api }) {
         </div>
       </div>
 
+      {steps.length > 0 && (
+        <section className="card cfg-log" aria-live="polite">
+          <h4 className="cfg-title">Apply</h4>
+          <ul>{steps.map((st2, i) => <li key={i} className={st2.ok ? "ok" : "bad"}>{st2.ok ? "✓" : "✗"} {st2.text}</li>)}</ul>
+        </section>
+      )}
+
+      <section className="card cfg-group cfg-master">
+        <Toggle label="All cfg features" on={c.master} onChange={(master) => set({ ...c, master })} />
+        <p className="hint">{c.master ? "On: the features below run on the keyboard when you press Apply." : "Off: Apply removes every cfg script from the keyboard."}</p>
+      </section>
+
+      <section className="card cfg-group cfg-live">
+        <h4 className="cfg-title">Live keys</h4>
+        <p className="hint">{pressed.length ? `Pressed now: ${pressed.join(" + ")}` : "Press a key on the keyboard to see it here."}</p>
+      </section>
+
       <section className="card cfg-group">
         <h4 className="cfg-title">Features</h4>
         <Toggle label="Lurch Strafing" on={c.lurch.enabled} onChange={(on) => set({ ...c, lurch: { ...c.lurch, enabled: on } })} />
@@ -142,6 +284,9 @@ export default function Cfg({ api }: { api: Api }) {
         {c.lurch.enabled && (
           <div className="cfg-children">
             {keyRow("Trigger Key", "lurch", "trigger", c.lurch.trigger, "Lurch Trigger")}
+            <Toggle label="Watch the trigger key (it keeps its own job)" on={c.lurch.watch}
+              onChange={(watch) => set({ ...c, lurch: { ...c.lurch, watch } })} />
+            <p className="hint">{c.lurch.watch ? "Lurch runs while the key is held, and the key still types its normal key." : "The key is bound to Lurch and no longer types its own key."}</p>
             {modeRow(c.lurch.hold, (hold) => set({ ...c, lurch: { ...c.lurch, hold } }), "Lurch Strafe")}
             {ms("Spam Delay", c.lurch.delay, 1, 100, (delay) => set({ ...c, lurch: { ...c.lurch, delay } }))}
             {ms("Hold Duration", c.lurch.hold_ms, 0, 50, (hold_ms) => set({ ...c, lurch: { ...c.lurch, hold_ms } }))}
@@ -157,6 +302,8 @@ export default function Cfg({ api }: { api: Api }) {
         <p className="hint">Spams your loot key, useful for fast-looting.</p>
         {c.turboLoot.enabled && (
           <div className="cfg-children">
+            <Toggle label="Watch the loot key (it keeps its own job)" on={c.turboLoot.watch}
+              onChange={(watch) => set({ ...c, turboLoot: { ...c.turboLoot, watch } })} />
             {keyRow("Loot Key", "turboLoot", "key", c.turboLoot.key, "Turbo Loot")}
             {modeRow(c.turboLoot.hold, (hold) => set({ ...c, turboLoot: { ...c.turboLoot, hold } }), "Turbo Loot")}
             {ms("Loot Spam Delay", c.turboLoot.delay, 1, 100, (delay) => set({ ...c, turboLoot: { ...c.turboLoot, delay } }))}
@@ -167,6 +314,8 @@ export default function Cfg({ api }: { api: Api }) {
         <p className="hint">Spams the jump key, useful for bunnyhopping.</p>
         {c.turboJump.enabled && (
           <div className="cfg-children">
+            <Toggle label="Watch the jump key (it keeps its own job)" on={c.turboJump.watch}
+              onChange={(watch) => set({ ...c, turboJump: { ...c.turboJump, watch } })} />
             {keyRow("Jump Key", "turboJump", "key", c.turboJump.key, "Turbo Jump")}
             {modeRow(c.turboJump.hold, (hold) => set({ ...c, turboJump: { ...c.turboJump, hold } }), "Turbo Jump")}
             {ms("Jump Spam Delay", c.turboJump.delay, 1, 100, (delay) => set({ ...c, turboJump: { ...c.turboJump, delay } }))}
@@ -209,7 +358,6 @@ export default function Cfg({ api }: { api: Api }) {
         )}
       </section>
 
-      {message && <p role="status" className="hint">{message}</p>}
       <p className="hint">Installed scripts: {CFG_SCRIPT_NAMES.filter((n) => st.scripts.some((s) => s.name === n)).length} of {CFG_SCRIPT_NAMES.length}</p>
     </div>
   );

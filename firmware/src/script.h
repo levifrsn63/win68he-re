@@ -75,7 +75,8 @@ void script_run(int script);          /* run press entry without a trigger key (
 void script_stop_all(void);
 void script_set_enabled(bool on);     /* Fn + Up: turns every script on or off (saved with "save" semantics) */
 bool script_enabled(void);
-void script_report_sent(void);        /* call after each keyboard report goes out */
+void script_report_sent(void);
+/* call after each keyboard report goes out */
 
 void script_usage_bitmap(uint8_t bits[32]);   /* ORs script-held usages into bits */
 uint16_t script_consumer(void);

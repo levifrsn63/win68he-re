@@ -45,8 +45,8 @@ export default function Device({ api }: { api: Api }) {
     try { await fn(); } catch (error) { setMessage(String(error)); } finally { setBusy(""); setConfirm(""); }
   };
 
-  // Snap tap uses SOCD slots 0 (axial) and 1 (lateral) in "Deeper" mode (4).
-  const SNAP_MODE = 4;
+  // Snap tap uses SOCD slots 0 (axial W/S) and 1 (lateral A/D) in "last input wins" mode (1).
+  const SNAP_MODE = 1;   // last input wins: the snap tap rule
   const snapOn = (slot: number, a: string, b: string) => {
     const p = st.socd[slot];
     return !!p && p.a === keyIndex(a) && p.b === keyIndex(b) && p.mode === SNAP_MODE;

@@ -194,7 +194,24 @@ on release { kill spin }`);
     assert.equal(back.lurch.delay, 22);
     assert.equal(back.jitter.ms, 7);
     assert.equal(back.jitter.enabled, true);
-    assert.equal(back.lurch.trigger, "c");
+    assert.equal(back.lurch.trigger, "ctrl");
+  });
+
+  test("cfg watch mode: Lurch runs while Ctrl is held, Ctrl itself is never bound", () => {
+    const cfg = { ...CFG_DEFAULTS, lurch: { ...CFG_DEFAULTS.lurch, watch: true, trigger: "ctrl" } };
+    const items = cfgScripts(cfg);
+    assert.equal(items[0].bind, null);
+    const prog = compileAll(items.map((i) => ({ name: i.name, src: i.src })), OPT);
+    const ctrl = keyIndex("ctrl") as number;
+    let held = true;
+    const w = keyIndex("w") as number;
+    const s = new ScriptSim(prog, 0, { held: () => false, travel: () => 0, keyDown: (k) => (held && k === ctrl) || (k === w) });
+    for (let i = 0; i < 30; i++) { s.tick(); }
+    const before = downs(s).length;
+    assert.ok(before > 0, "Lurch presses movement keys while Ctrl is held");
+    held = false;
+    for (let i = 0; i < 30; i++) { s.tick(); }
+    assert.equal(s.tasks.filter((t) => !t.main).length, 0, "Lurch stops when Ctrl is released");
   });
 
   console.log("errors");

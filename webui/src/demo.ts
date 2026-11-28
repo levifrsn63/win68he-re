@@ -52,5 +52,7 @@ export function demoKeyboard(): Keyboard {
     readUsbName: async () => usbName, writeUsbName: async (name: string) => { usbName = name; },
     rebootToBootloader: noop, sensors: async () => [],
     uploadScripts: async (blob: Uint8Array, p?: (f: number) => void) => { st.scripts = parseBlob(blob); p?.(1); }, runScript: noop, stopScripts: noop,
+    readScripts: async () => structuredClone(st.scripts),
+    readKeymap: async () => structuredClone(st.keymap),
   } as unknown as Keyboard;
 }

@@ -500,3 +500,10 @@ main { animation: fade .35s ease both; }
 .cfg-key .cfg-label { grid-column: 1; font-size: 13.5px; color: var(--muted); }
 .cfg-key select { grid-column: 2; }
 .cfg-key .err-inline { grid-column: 1 / -1; }
+.cfg-listener { display: inline-flex; align-items: center; gap: 10px; justify-self: end; flex-wrap: wrap; }
+.cfg-log ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.cfg-log li.ok { color: var(--ok); }
+.cfg-log li.bad { color: var(--danger); }
+.cfg-live p { font-size: 14px; }
+.cfg-warn { grid-column: 1 / -1; }
+.cfg-master p { margin-top: -6px; }
