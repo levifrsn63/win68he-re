@@ -6,6 +6,7 @@ import Keymap from "./pages/Keymap";
 import Lighting from "./pages/Lighting";
 import DevicePage from "./pages/Device";
 import Macros from "./pages/Macros";
+import Cfg from "./pages/Cfg";
 import Scripts from "./pages/Scripts";
 import Flash from "./pages/Flash";
 import { writeProfile, type Profile } from "./profiles";
@@ -16,7 +17,7 @@ import { setLive } from "./live";
 import { hidAvailable } from "./transport";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
-const SECTIONS = ["Performance", "Keymap", "Lighting", "Macros", "Scripts", "Device"] as const;
+const SECTIONS = ["Performance", "Keymap", "Lighting", "Macros", "cfg", "Scripts", "Device"] as const;
 type Section = (typeof SECTIONS)[number];
 type Route = "configure" | "firmware";
 
@@ -27,6 +28,7 @@ const POSES: Record<Section, Pose> = {
   Lighting: { yaw: -0.22, pitch: -0.16 },
   Scripts: { yaw: 0.16, pitch: 0.1 },
   Macros: { yaw: 0.1, pitch: 0.05 },
+  cfg: { yaw: 0.05, pitch: 0.08 },
   Device: { yaw: -0.45, pitch: -0.1 },
 };
 
@@ -298,6 +300,7 @@ export default function App() {
           {section === "Lighting" && <Lighting api={api} />}
           {section === "Scripts" && <Scripts api={api} />}
           {section === "Macros" && <Macros api={api} />}
+          {section === "cfg" && <Cfg api={api} />}
           {section === "Device" && <DevicePage api={api} />}
         </div>
       </div>

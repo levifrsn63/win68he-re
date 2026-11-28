@@ -489,3 +489,14 @@ main { animation: fade .35s ease both; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .landing [data-reveal] { opacity: 1; transform: none; }
 }
+
+/* ============================================================ cfg (StrafeHelper settings) */
+.cfg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+.cfg-head h3 { font-size: 18px; margin-bottom: 4px; }
+.cfg-group { display: grid; gap: 12px; align-content: start; }
+.cfg-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.cfg-children { display: grid; gap: 12px; padding-left: 16px; border-left: 2px solid var(--line); }
+.cfg-key { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; }
+.cfg-key .cfg-label { grid-column: 1; font-size: 13.5px; color: var(--muted); }
+.cfg-key select { grid-column: 2; }
+.cfg-key .err-inline { grid-column: 1 / -1; }

@@ -7,6 +7,7 @@ import { compileAll, ScriptError } from "../src/script/compiler";
 import { EXAMPLES } from "../src/script/examples";
 import { ScriptSim } from "../src/script/vm";
 import { keyIndex } from "../src/script/keynames";
+import { CFG_DEFAULTS, cfgFromText, cfgScripts, cfgToText, type CfgSettings } from "../src/cfg";
 
 const OPT = { travelMm: 3.4 };
 const A = 0x04;                       // HID usage of "a"
@@ -171,6 +172,29 @@ on release { kill spin }`);
     settle(s);
     assert.ok(downs(s).includes(A), "A is pressed while held");
     assert.ok(s.events.some((e) => !e.down && e.code === A), "A is released in the 5 ms gap");
+  });
+
+  console.log("cfg (StrafeHelper settings)");
+  test("cfg defaults produce compiling scripts", () => {
+    const all: CfgSettings = { ...CFG_DEFAULTS, turboLoot: { ...CFG_DEFAULTS.turboLoot, enabled: true }, turboJump: { ...CFG_DEFAULTS.turboJump, enabled: true }, superglide: { ...CFG_DEFAULTS.superglide, enabled: true } };
+    for (const item of cfgScripts(all)) COMPILE(item.src);
+    assert.equal(cfgScripts(all).length, 4);
+  });
+  test("cfg toggle and jitter variants compile", () => {
+    const variants: CfgSettings[] = [
+      { ...CFG_DEFAULTS, snapTap: false, lurch: { ...CFG_DEFAULTS.lurch, hold: false } },
+      { ...CFG_DEFAULTS, jitter: { enabled: true, ms: 3 } },
+      { ...CFG_DEFAULTS, superglide: { enabled: true, bind: "grave", fps: 144 }, turboLoot: { ...CFG_DEFAULTS.turboLoot, enabled: true, hold: false } },
+    ];
+    for (const v of variants) for (const item of cfgScripts(v)) COMPILE(item.src);
+  });
+  test("config.cfg round-trips through export and import", () => {
+    const text = cfgToText({ ...CFG_DEFAULTS, lurch: { ...CFG_DEFAULTS.lurch, delay: 22 }, jitter: { enabled: true, ms: 7 } });
+    const back = cfgFromText(text);
+    assert.equal(back.lurch.delay, 22);
+    assert.equal(back.jitter.ms, 7);
+    assert.equal(back.jitter.enabled, true);
+    assert.equal(back.lurch.trigger, "c");
   });
 
   console.log("errors");
