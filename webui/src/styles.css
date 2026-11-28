@@ -637,3 +637,50 @@ html.desk .desk-main .card, html.desk .desk-main .panel, html.desk .desk-main .c
 html.desk .connect-card { background: rgba(20, 22, 28, .55); border-color: var(--line-2); }
 html.desk .seg, html.desk .pill, html.desk .chip { background: rgba(255, 255, 255, .05); }
 html.desk .side-item.on { background: rgba(109, 141, 255, .22); }
+
+/* ============================================================ desktop: Windows 11 look (Mica backdrop, system colours) */
+html.desk {
+  color-scheme: dark;
+  --bg: transparent;
+  --surface: rgba(255, 255, 255, .055);
+  --surface-2: rgba(255, 255, 255, .085);
+  --line: rgba(255, 255, 255, .08);
+  --line-2: rgba(255, 255, 255, .14);
+  --text: #ffffff;
+  --muted: #c5c5c5;
+  --faint: #8a8a8a;
+  --accent: #60cdff;
+  --accent-soft: rgba(96, 205, 255, .16);
+  --radius: 8px;
+  --radius-sm: 4px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  background: transparent;
+}
+html.desk, html.desk body, html.desk #root { background: transparent; }
+html.desk body { border: 0; }
+.desk-app { background: transparent; border: 0; }
+.desk-top { background: transparent; border-bottom: 0; }
+.desk-side { background: rgba(32, 32, 32, .5); border-right: 0; }
+.desk-top .desktop-bar button { color: #ffffff; }
+.desk-top .desktop-bar button:hover { background: rgba(255, 255, 255, .08); }
+.desk-top .desktop-bar button.close:hover { background: #c42b1c; color: #fff; }
+.side-item { border-radius: 4px; }
+.side-item.on { background: rgba(255, 255, 255, .08); color: #fff; box-shadow: inset 3px 0 0 var(--accent); border-radius: 4px; }
+.side-item:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+html.desk .desk-main .card, html.desk .desk-main .panel, html.desk .desk-main .cols .panel {
+  background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .06); border-radius: 8px;
+  backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+}
+html.desk .btn { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); border-radius: 4px; color: #fff; }
+html.desk .btn:hover { background: rgba(255, 255, 255, .09); }
+html.desk .btn.primary { background: #60cdff; border-color: #60cdff; color: #000; }
+html.desk .btn.primary:hover { background: #7ed8ff; border-color: #7ed8ff; }
+html.desk .seg, html.desk .pill, html.desk .chip { background: rgba(255, 255, 255, .05); border-radius: 4px; }
+html.desk .seg-thumb { background: rgba(255, 255, 255, .1) !important; border-radius: 4px; }
+html.desk .connect-card { background: rgba(32, 32, 32, .7); border: 1px solid rgba(255, 255, 255, .08); border-radius: 8px; }
+/* Windows 11 dark colour on top of Mica, so it does not depend on the system's light/dark app setting. */
+html.desk { --bg: #202020; }
+.desk-app { background: rgba(32, 32, 32, .86); }
+.desk-top { background: rgba(32, 32, 32, .6); }
+.desk-side { background: rgba(28, 28, 28, .7); }

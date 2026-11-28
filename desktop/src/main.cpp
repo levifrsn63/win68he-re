@@ -38,7 +38,9 @@ struct Product { uint16_t vid, pid; };
 static const Product kProducts[] = { { 0x1209, 0x0001 }, { 0x2E3C, 0x2F00 } };
 
 static HWND g_hwnd;
-static const int kResizeEdge = 6;   // px around the page where the window can be resized
+static const int kResizeEdge = 6;
+static const int kMinWidth = 720;
+static const int kMinHeight = 480;   // px around the page where the window can be resized
 static ICoreWebView2Controller *g_controller;
 static ICoreWebView2 *g_webview;
 static std::wstring g_exe_dir;
@@ -382,9 +384,14 @@ static void apply_window_look(HWND h)
     DwmSetWindowAttribute(h, 33, &round, sizeof round);          // DWMWA_WINDOW_CORNER_PREFERENCE: round
     const COLORREF edge = RGB(12, 13, 17);   // border drawn in the page colour, so it disappears into the window
     DwmSetWindowAttribute(h, 34, &edge, sizeof edge);            // DWMWA_BORDER_COLOR: page colour
-    const DWORD acrylic = 3;
-    DwmSetWindowAttribute(h, 38, &acrylic, sizeof acrylic);      // DWMWA_SYSTEMBACKDROP_TYPE: transient (acrylic)
+    const DWORD mica = 2;   // Mica: the Windows 11 app backdrop
+    DwmSetWindowAttribute(h, 38, &mica, sizeof mica);           // DWMWA_SYSTEMBACKDROP_TYPE: main window (Mica)
 }
+
+// Edge resizing for the frameless window (no thick frame, so Windows does not resize it for us).
+static int g_resize_hit = 0;
+static POINT g_resize_from{};
+static RECT g_resize_start{};
 
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -407,6 +414,42 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 1;
     case WM_NCCALCSIZE:
         if (wp) return 0;   // the whole window is client area: no Windows title bar or frame
+        break;
+    case WM_NCLBUTTONDOWN:
+        switch (wp) {
+        case HTLEFT: case HTRIGHT: case HTTOP: case HTBOTTOM:
+        case HTTOPLEFT: case HTTOPRIGHT: case HTBOTTOMLEFT: case HTBOTTOMRIGHT:
+            g_resize_hit = (int)wp;
+            GetCursorPos(&g_resize_from);
+            GetWindowRect(hwnd, &g_resize_start);
+            SetCapture(hwnd);
+            return 0;
+        }
+        break;
+    case WM_MOUSEMOVE:
+        if (g_resize_hit) {
+            POINT p;
+            GetCursorPos(&p);
+            int dx = p.x - g_resize_from.x, dy = p.y - g_resize_from.y;
+            RECT r = g_resize_start;
+            if (g_resize_hit == HTLEFT || g_resize_hit == HTTOPLEFT || g_resize_hit == HTBOTTOMLEFT) r.left += dx;
+            if (g_resize_hit == HTRIGHT || g_resize_hit == HTTOPRIGHT || g_resize_hit == HTBOTTOMRIGHT) r.right += dx;
+            if (g_resize_hit == HTTOP || g_resize_hit == HTTOPLEFT || g_resize_hit == HTTOPRIGHT) r.top += dy;
+            if (g_resize_hit == HTBOTTOM || g_resize_hit == HTBOTTOMLEFT || g_resize_hit == HTBOTTOMRIGHT) r.bottom += dy;
+            if (r.right - r.left < kMinWidth) { if (g_resize_hit == HTLEFT || g_resize_hit == HTTOPLEFT || g_resize_hit == HTBOTTOMLEFT) r.left = r.right - kMinWidth; else r.right = r.left + kMinWidth; }
+            if (r.bottom - r.top < kMinHeight) { if (g_resize_hit == HTTOP || g_resize_hit == HTTOPLEFT || g_resize_hit == HTTOPRIGHT) r.top = r.bottom - kMinHeight; else r.bottom = r.top + kMinHeight; }
+            SetWindowPos(hwnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+            return 0;
+        }
+        break;
+    case WM_LBUTTONUP:
+        if (g_resize_hit) { g_resize_hit = 0; ReleaseCapture(); return 0; }
+        break;
+    case WM_SETCURSOR:
+        if (LOWORD(lp) == HTLEFT || LOWORD(lp) == HTRIGHT) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
+        if (LOWORD(lp) == HTTOP || LOWORD(lp) == HTBOTTOM) { SetCursor(LoadCursorW(nullptr, IDC_SIZENS)); return TRUE; }
+        if (LOWORD(lp) == HTTOPLEFT || LOWORD(lp) == HTBOTTOMRIGHT) { SetCursor(LoadCursorW(nullptr, IDC_SIZENWSE)); return TRUE; }
+        if (LOWORD(lp) == HTTOPRIGHT || LOWORD(lp) == HTBOTTOMLEFT) { SetCursor(LoadCursorW(nullptr, IDC_SIZENESW)); return TRUE; }
         break;
     case WM_NCHITTEST: {
         RECT wr;
@@ -456,7 +499,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     wc.lpszClassName = kClass;
     RegisterClassExW(&wc);
 
-    g_hwnd = CreateWindowExW(0, kClass, kTitle, WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
+    g_hwnd = CreateWindowExW(0, kClass, kTitle, WS_POPUP | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
                              CW_USEDEFAULT, CW_USEDEFAULT, kWidth, kHeight, nullptr, nullptr, inst, nullptr);
     if (!g_hwnd) return 1;
     apply_window_look(g_hwnd);
