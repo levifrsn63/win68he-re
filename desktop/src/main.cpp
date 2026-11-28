@@ -175,10 +175,12 @@ static std::string device_json(const HidInfo &d, bool opened)
 static void send_devices(bool force)
 {
     std::vector<HidInfo> found;
+    log_line("enumerate");
     for (const auto &p : kProducts) {
         auto list = hid_enumerate(p.vid, p.pid);
         found.insert(found.end(), list.begin(), list.end());
     }
+    log_line("enumerated");
     std::string json = "{\"event\":\"devices\",\"devices\":[";
     std::map<std::string, std::string> now;
     for (size_t i = 0; i < found.size(); i++) {
@@ -189,6 +191,7 @@ static void send_devices(bool force)
         json += (i ? "," : "") + item;
     }
     json += "]}";
+    log_line("built json");
     if (force || now != g_last_list) {
         g_last_list = now;
         post_to_page(json);
@@ -214,7 +217,9 @@ static std::string result(double req, bool ok, const std::string &error = {})
 
 static void handle_message(const std::string &raw)
 {
-    JObject m = json_parse_flat(raw);
+    JObject m;
+    try { m = json_parse_flat(raw); }
+    catch (...) { log_line("bad message"); return; }
     std::string cmd = js_str(m, "cmd");
     double req = js_num(m, "req", -1);
     std::string path = js_str(m, "path");
@@ -304,8 +309,11 @@ static void on_webview_ready()
                                               COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
         w3->Release();
     }
+    log_line("navigate");
     g_webview->Navigate(L"https://app.local/index.html");
+    log_line("timer");
     SetTimer(g_hwnd, TIMER_DEVICES, DEVICE_POLL_MS, nullptr);
+    log_line("timer set");
 }
 
 static bool start_webview()
@@ -358,6 +366,7 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_APP_POST: {
         std::unique_ptr<std::string> json(reinterpret_cast<std::string *>(lp));
+        log_line("post to page");
         if (g_webview) {
             std::wstring w = to_wide(*json);
             g_webview->PostWebMessageAsJson(w.c_str());

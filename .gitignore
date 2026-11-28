@@ -9,3 +9,5 @@ build/
 .vercel
 desktop/dist/
 desktop/build/
+
+.env*

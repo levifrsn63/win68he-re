@@ -1,0 +1,1 @@
+// Silk background: React Bits (github.com/DavidHDev/react-bits), MIT + Commons Clause. Free use only.

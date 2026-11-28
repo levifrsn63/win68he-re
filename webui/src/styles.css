@@ -544,3 +544,17 @@ main { animation: fade .35s ease both; }
 @media (prefers-reduced-transparency: reduce) {
   .nav, .card, .panel, .cols .panel, .menu, .confirm-dialog { backdrop-filter: none; -webkit-backdrop-filter: none; background: #fff; }
 }
+
+/* connect screen: full-bleed animated background, one card */
+.connect-hero { position: relative; min-height: calc(100vh - 140px); display: grid; place-items: center; overflow: hidden; border-radius: 22px; }
+.connect-bg { position: absolute; inset: 0; z-index: 0; }
+.connect-card {
+  position: relative; z-index: 1; text-align: center; padding: 40px 44px; max-width: 420px; width: 100%;
+  border-radius: 22px; background: rgba(20, 22, 28, .45); color: #f4f5f7;
+  backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+}
+.connect-card h2 { margin: 0 0 8px; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+.connect-card p { margin: 0 0 24px; opacity: .75; font-size: 14px; }
+.connect-card .btnrow { justify-content: center; }
+.connect-card .link { display: inline-block; margin-top: 18px; color: #cfd3da; font-size: 13px; }

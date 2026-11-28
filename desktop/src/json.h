@@ -16,8 +16,23 @@ struct JValue {
 using JObject = std::map<std::string, JValue>;
 
 // Parse one flat JSON object. Unknown syntax yields whatever was read before it.
-inline JObject json_parse_flat(const std::string &src)
+// A web message can arrive as a JSON string holding the JSON object; unwrap that first.
+inline std::string json_unwrap(const std::string &raw)
 {
+    if (raw.empty() || raw[0] != '"') return raw;
+    std::string out;
+    for (size_t i = 1; i < raw.size() && raw[i] != '"'; i++) {
+        if (raw[i] == '\\' && i + 1 < raw.size()) {
+            char e = raw[++i];
+            out += e == 'n' ? '\n' : e == 't' ? '\t' : e == 'r' ? '\r' : e;
+        } else out += raw[i];
+    }
+    return out;
+}
+
+inline JObject json_parse_flat(const std::string &src0)
+{
+    const std::string src = json_unwrap(src0);
     JObject out;
     size_t i = 0, n = src.size();
     auto skip = [&] { while (i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\r' || src[i] == '\n' || src[i] == ',' || src[i] == '{' || src[i] == '}')) i++; };
@@ -55,8 +70,10 @@ inline JObject json_parse_flat(const std::string &src)
         if (i >= n || src[i] != '"') break;
         std::string key = read_string();
         while (i < n && src[i] != ':') i++;
+        if (i >= n) break;
         i++;
         while (i < n && src[i] == ' ') i++;
+        if (i >= n) break;
         JValue v;
         if (i < n && src[i] == '"') { v.kind = JValue::String; v.s = read_string(); }
         else if (src.compare(i, 4, "true") == 0) { v.kind = JValue::Bool; v.b = true; i += 4; }

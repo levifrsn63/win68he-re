@@ -1,3 +1,5 @@
+import Silk from "./components/Silk/Silk";
+import "./components/Silk/Silk.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard as Device, type DeviceState, type KeyCfg, type LightCfg, type SocdPair, type DksSlot } from "./hid";
 import type { ScriptSource } from "./script/compiler";
@@ -190,17 +192,17 @@ export default function App() {
   if (!dev || !st) {
     const supported = hidAvailable();
     return shell(
-      <div className="connect">
-        <span className="label">Configure</span>
-        <h2>Connect your WIN68 HE</h2>
-        <p>{supported
-          ? "The keyboard needs the open firmware. Plug it in and choose it from the list."
-          : "USB access needs desktop Chrome or Edge."}</p>
-        <div className="btnrow">
-          <button className="btn primary big" disabled={!supported} onClick={connect}>Connect keyboard</button>
-          <button className="btn big" onClick={() => go("firmware")}>Install firmware</button>
+      <div className="connect-hero">
+        <div className="connect-bg" aria-hidden="true"><Silk speed={4} scale={1.1} color="#2a2f3a" noiseIntensity={1.2} /></div>
+        <div className="connect-card">
+          <h2>Connect your keyboard</h2>
+          <p>{supported ? "Plug in your WIN68 HE to start." : "Open this page in desktop Chrome or Edge."}</p>
+          <div className="btnrow">
+            <button className="btn primary big" disabled={!supported} onClick={connect}>Connect</button>
+            <button className="btn big" onClick={() => go("firmware")}>Firmware</button>
+          </div>
+          <a className="link" href="/configure?demo">Try the demo</a>
         </div>
-        <a className="link" href="/configure?demo">Try the demo without a keyboard</a>
       </div>,
     );
   }
