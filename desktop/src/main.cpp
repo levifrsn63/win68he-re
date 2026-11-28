@@ -11,6 +11,7 @@
 //                  {"req":n,"ok":bool,"error":text}
 #include <windows.h>
 #include <shlobj.h>
+#include <dwmapi.h>
 
 #include <atomic>
 #include <cstring>
@@ -352,6 +353,11 @@ static bool start_webview()
                             if (FAILED(res) || !ctl) return res;
                             g_controller = ctl;
                             g_controller->AddRef();
+                            if (ICoreWebView2Controller2 *c2 = nullptr; SUCCEEDED(g_controller->QueryInterface(IID_ICoreWebView2Controller2, reinterpret_cast<void **>(&c2)))) {
+                                COREWEBVIEW2_COLOR clear{ 0, 0, 0, 0 };
+                                c2->put_DefaultBackgroundColor(clear);
+                                c2->Release();
+                            }
                             g_controller->get_CoreWebView2(&g_webview);
                             resize_webview();
                             on_webview_ready();
@@ -364,6 +370,21 @@ static bool start_webview()
 }
 
 // ------------------------------------------------------------------ window
+
+// Acrylic backdrop (Windows 11), rounded corners, no coloured outline, dark mode.
+static void apply_window_look(HWND h)
+{
+    MARGINS all{ -1, -1, -1, -1 };
+    DwmExtendFrameIntoClientArea(h, &all);
+    const DWORD dark = 1;
+    DwmSetWindowAttribute(h, 20, &dark, sizeof dark);            // DWMWA_USE_IMMERSIVE_DARK_MODE
+    const DWORD round = 2;
+    DwmSetWindowAttribute(h, 33, &round, sizeof round);          // DWMWA_WINDOW_CORNER_PREFERENCE: round
+    const COLORREF none = 0xFFFFFFFE;
+    DwmSetWindowAttribute(h, 34, &none, sizeof none);            // DWMWA_BORDER_COLOR: none
+    const DWORD acrylic = 3;
+    DwmSetWindowAttribute(h, 38, &acrylic, sizeof acrylic);      // DWMWA_SYSTEMBACKDROP_TYPE: transient (acrylic)
+}
 
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -438,6 +459,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     g_hwnd = CreateWindowExW(0, kClass, kTitle, WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
                              CW_USEDEFAULT, CW_USEDEFAULT, kWidth, kHeight, nullptr, nullptr, inst, nullptr);
     if (!g_hwnd) return 1;
+    apply_window_look(g_hwnd);
     ShowWindow(g_hwnd, show);
 
     log_line("window created");

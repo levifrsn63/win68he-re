@@ -621,3 +621,17 @@ html.desk .btn.primary:hover { background: #7f9bff; border-color: #7f9bff; }
 html.desk .btn:disabled { opacity: .4; }
 html.desk .chip { background: var(--surface-2); border-color: var(--line-2); color: var(--text); }
 html.desk .pill { background: var(--surface-2); border-color: var(--line-2); color: var(--muted); }
+
+/* ============================================================ desktop: acrylic surfaces (the window backdrop shows through) */
+html.desk, html.desk body, html.desk #root { background: transparent; }
+html.desk { --bg: transparent; --surface: rgba(30, 32, 40, .46); --surface-2: rgba(44, 48, 58, .52); --line: rgba(255, 255, 255, .07); --line-2: rgba(255, 255, 255, .13); }
+.desk-app { background: transparent; border: 0; }
+.desk-top { background: rgba(14, 15, 20, .38); border-bottom: 1px solid var(--line); }
+.desk-side { background: rgba(14, 15, 20, .30); border-right: 1px solid var(--line); }
+html.desk .desk-main .card, html.desk .desk-main .panel, html.desk .desk-main .cols .panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+html.desk .connect-card { background: rgba(20, 22, 28, .5); border-color: var(--line-2); }
+html.desk .seg, html.desk .pill, html.desk .chip { background: rgba(44, 48, 58, .5); }
+html.desk .side-item.on { background: rgba(109, 141, 255, .22); }
