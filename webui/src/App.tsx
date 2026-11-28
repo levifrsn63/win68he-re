@@ -1,6 +1,5 @@
 import { VscChromeClose, VscChromeMaximize, VscChromeMinimize, VscListSelection, VscCloudDownload } from "react-icons/vsc";
-import Silk from "./components/Silk/Silk";
-import "./components/Silk/Silk.css";
+import Aurora from "./components/Aurora/Aurora";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard as Device, type DeviceState, type KeyCfg, type LightCfg, type SocdPair, type DksSlot } from "./hid";
 import type { ScriptSource } from "./script/compiler";
@@ -198,7 +197,7 @@ export default function App() {
     const supported = hidAvailable();
     return shell(
       <div className="connect-hero">
-        <div className="connect-bg" aria-hidden="true"><Silk speed={4} scale={1.1} color="#2a2f3a" noiseIntensity={1.2} /></div>
+        <div className="connect-bg" aria-hidden="true"><Aurora colorStops={["#1b2a5c", "#6d8dff", "#2b1f5c"]} amplitude={0.9} blend={0.55} speed={0.6} /></div>
         <div className="connect-card">
           <h2>Connect your keyboard</h2>
           <p>{supported ? "Plug in your WIN68 HE to start." : "Open this page in desktop Chrome or Edge."}</p>

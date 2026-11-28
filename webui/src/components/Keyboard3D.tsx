@@ -466,13 +466,11 @@ export default function Keyboard3D(props: KeyboardProps) {
         const css = p.color?.(i);
         if (css) led.setStyle(css); else led.setRGB(0, 0, 0);
         k.led.lerp(led, 0.3);
-        const on = Math.max(k.led.r, k.led.g, k.led.b) > 0.004;
-        k.glow.visible = k.core.visible = k.skirt.visible = on;
-        if (on) {
-          k.glow.material.color.copy(k.led).multiplyScalar(0.55);
-          k.core.material.color.copy(k.led).multiplyScalar(2.2);
-          k.skirt.material.color.copy(k.led).multiplyScalar(0.55);
-        }
+        // Always visible: the glow fades to black with its colour instead of popping on and off.
+        k.glow.visible = k.core.visible = k.skirt.visible = true;
+        k.glow.material.color.copy(k.led).multiplyScalar(0.55);
+        k.core.material.color.copy(k.led).multiplyScalar(2.2);
+        k.skirt.material.color.copy(k.led).multiplyScalar(0.55);
 
         const sel = !!p.selected?.has(i);
         k.sel += ((sel ? 1 : 0) - k.sel) * 0.25;
