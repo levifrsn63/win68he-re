@@ -7,3 +7,5 @@ build/
 *.tsbuildinfo
 
 .vercel
+desktop/dist/
+desktop/build/
