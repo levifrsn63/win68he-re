@@ -91,9 +91,32 @@ export default function Cfg({ api }: { api: Api }) {
   const file = useRef<HTMLInputElement>(null);
   const supported = st.info.proto >= SCRIPT_PROTO_V4;
 
+  // Every change is saved at once and synced to the keyboard after a short pause.
+  // Slider drags wait until the slider is let go (onCommit flushes the sync).
+  const cRef = useRef(c);
+  cRef.current = c;
+  const syncTimer = useRef<number | undefined>(undefined);
+  const syncing = useRef(false);
+  const again = useRef(false);
   const set = (next: CfgSettings) => {
     setC(next);
+    cRef.current = next;
     localStorage.setItem(STORE, JSON.stringify(next));
+    window.clearTimeout(syncTimer.current);
+    syncTimer.current = window.setTimeout(() => void syncNow(), 700);
+  };
+  const flushSync = () => {
+    window.clearTimeout(syncTimer.current);
+    void syncNow();
+  };
+  const syncNow = async () => {
+    if (syncing.current) { again.current = true; return; }
+    syncing.current = true;
+    try { await applyCfg(cRef.current); }
+    finally {
+      syncing.current = false;
+      if (again.current) { again.current = false; void syncNow(); }
+    }
   };
   const setKeyName = (field: "trigger" | "key" | "bind", owner: "lurch" | "turboLoot" | "turboJump" | "superglide", name: string) => {
     if (owner === "lurch") set({ ...c, lurch: { ...c.lurch, [field]: name } });
@@ -123,15 +146,15 @@ export default function Cfg({ api }: { api: Api }) {
    * Writes the enabled features and reads everything back. Scripts keep their keys even when the list changes:
    * keys follow their scripts to new slots, and keys of removed cfg scripts get their normal key back.
    */
-  const apply = async () => {
+  const applyCfg = async (cfg: CfgSettings) => {
     const log: { ok: boolean; text: string }[] = [];
     const say = (ok: boolean, text: string) => { log.push({ ok, text }); setSteps([...log]); };
     setBusy(true);
     setSteps([]);
     try {
       if (!supported) throw new Error("Macros need firmware 0.9.0 or later. Update it on the Firmware page.");
-      const items = cfgScripts(c);
-      say(true, c.master ? `${items.length} feature${items.length === 1 ? "" : "s"} enabled` : "All cfg features are off");
+      const items = cfgScripts(cfg);
+      say(true, cfg.master ? `${items.length} feature${items.length === 1 ? "" : "s"} enabled` : "All cfg features are off");
 
       // scripts that are not cfg's stay in their order; remember where each one moves
       const oldToNew = new Map<number, number>();
@@ -190,12 +213,12 @@ export default function Cfg({ api }: { api: Api }) {
       const socd = [...st.socd];
       const snapPair = (x: string, y: string) => ({ a: keyIndex(x) ?? 255, b: keyIndex(y) ?? 255, mode: 1 });
       const off = { a: 255, b: 255, mode: 0 };
-      socd[0] = c.master && c.snapTap ? snapPair("w", "s") : off;
-      socd[1] = c.master && c.snapTap ? snapPair("a", "d") : off;
+      socd[0] = cfg.master && cfg.snapTap ? snapPair("w", "s") : off;
+      socd[1] = cfg.master && cfg.snapTap ? snapPair("a", "d") : off;
       await api.dev.writeSocd(socd);
       const socdBack = await api.dev.readSocd(st.socd.length);
       const socdOk = [0, 1].every((i) => socdBack[i].a === socd[i].a && socdBack[i].b === socd[i].b && socdBack[i].mode === socd[i].mode);
-      say(socdOk, c.master && c.snapTap ? "SnapTap on: W/S and A/D, last input wins" : "SnapTap off: W/S and A/D back to normal");
+      say(socdOk, cfg.master && cfg.snapTap ? "SnapTap on: W/S and A/D, last input wins" : "SnapTap off: W/S and A/D back to normal");
       if (!socdOk) throw new Error("The keyboard did not keep the SnapTap pairs.");
       api.setSocd(socd);
       say(true, "Done");
@@ -239,7 +262,7 @@ export default function Cfg({ api }: { api: Api }) {
 
   const ms = (label: string, value: number, lo: number, hi: number, onChange: (v: number) => void): ReactNode => (
     <Row label={label} value={`${value}ms`}>
-      <Slider min={lo} max={hi} value={value} onChange={onChange} />
+      <Slider min={lo} max={hi} value={value} onCommit={flushSync} onChange={onChange} />
     </Row>
   );
 
@@ -251,7 +274,7 @@ export default function Cfg({ api }: { api: Api }) {
           <p className="hint">StrafeHelper's settings. Apply puts the enabled features on the keyboard.</p>
         </div>
         <div className="btnrow">
-          <button className="btn primary" disabled={busy || !supported} onClick={apply}>{busy ? "Applying…" : "Apply to keyboard"}</button>
+          <button className="btn primary" disabled={busy || !supported} onClick={flushSync}>{busy ? "Syncing…" : "Sync now"}</button>
           <button className="btn" onClick={exportCfg}>Export config.cfg</button>
           <button className="btn" onClick={() => file.current?.click()}>Import</button>
           <input ref={file} type="file" accept=".cfg,text/plain" hidden onChange={(e) => {
@@ -332,7 +355,7 @@ export default function Cfg({ api }: { api: Api }) {
           <div className="cfg-children">
             {keyRow("Superglide Bind", "superglide", "bind", c.superglide.bind, "Superglide")}
             <Row label="Target FPS" value={`${c.superglide.fps}`}>
-              <Slider min={30} max={300} value={c.superglide.fps} onChange={(fps) => set({ ...c, superglide: { ...c.superglide, fps } })} />
+              <Slider min={30} max={300} value={c.superglide.fps} onCommit={flushSync} onChange={(fps) => set({ ...c, superglide: { ...c.superglide, fps } })} />
             </Row>
           </div>
         )}
@@ -351,7 +374,7 @@ export default function Cfg({ api }: { api: Api }) {
         {c.jitter.enabled && (
           <div className="cfg-children">
             <Row label="Jitter Range" value={`+/-${c.jitter.ms}ms`}>
-              <Slider min={1} max={20} value={c.jitter.ms} onChange={(ms) => set({ ...c, jitter: { ...c.jitter, ms } })} />
+              <Slider min={1} max={20} value={c.jitter.ms} onCommit={flushSync} onChange={(ms) => set({ ...c, jitter: { ...c.jitter, ms } })} />
             </Row>
             <p className="hint">Randomizes spam and turbo delays by +/- this amount.</p>
           </div>
