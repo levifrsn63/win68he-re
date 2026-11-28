@@ -1,3 +1,4 @@
+import { VscChromeClose, VscChromeMaximize, VscChromeMinimize } from "react-icons/vsc";
 import Silk from "./components/Silk/Silk";
 import "./components/Silk/Silk.css";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,7 +17,7 @@ import { demoKeyboard } from "./demo";
 import { Segmented } from "./components/controls";
 import Board, { type Pose } from "./components/Board";
 import { setLive } from "./live";
-import { hidAvailable } from "./transport";
+import { hidAvailable, isDesktop } from "./transport";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 const SECTIONS = ["Performance", "Keymap", "Lighting", "Macros", "cfg", "Scripts", "Device"] as const;
@@ -340,11 +341,28 @@ export function Footer() {
   );
 }
 
+/** Custom window bar, only inside the desktop app: drag area and our own minimise, maximise, close. */
+function DesktopBar() {
+  const send = (action: string) => {
+    const wv = (globalThis as unknown as { chrome?: { webview?: { postMessage(m: string): void } } }).chrome?.webview;
+    wv?.postMessage(JSON.stringify({ cmd: "win", action }));
+  };
+  return (
+    <div className="desktop-bar">
+      <div className="drag" onMouseDown={(e) => { if (e.button === 0) send("drag"); }} onDoubleClick={() => send("max")} />
+      <button aria-label="Minimise" onClick={() => send("min")}><VscChromeMinimize /></button>
+      <button aria-label="Maximise" onClick={() => send("max")}><VscChromeMaximize /></button>
+      <button aria-label="Close" className="close" onClick={() => send("close")}><VscChromeClose /></button>
+    </div>
+  );
+}
+
 function Shell({ children, right, route, go, busy }: {
   children: React.ReactNode; right?: React.ReactNode; route: Route; go: (r: Route) => void; busy: boolean;
 }) {
   return (
     <div className="app">
+      {isDesktop && <DesktopBar />}
       <Nav right={right} links={<>
         <a href="/home">Home</a>
         <button className={route === "configure" ? "on" : ""} disabled={busy} onClick={() => go("configure")}>Configure</button>

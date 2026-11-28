@@ -37,6 +37,7 @@ struct Product { uint16_t vid, pid; };
 static const Product kProducts[] = { { 0x1209, 0x0001 }, { 0x2E3C, 0x2F00 } };
 
 static HWND g_hwnd;
+static const int kResizeEdge = 6;   // px around the page where the window can be resized
 static ICoreWebView2Controller *g_controller;
 static ICoreWebView2 *g_webview;
 static std::wstring g_exe_dir;
@@ -191,7 +192,6 @@ static void send_devices(bool force)
         json += (i ? "," : "") + item;
     }
     json += "]}";
-    log_line("built json");
     if (force || now != g_last_list) {
         g_last_list = now;
         post_to_page(json);
@@ -226,6 +226,14 @@ static void handle_message(const std::string &raw)
 
     if (cmd == "devices") {
         send_devices(true);
+        return;
+    }
+    if (cmd == "win") {
+        std::string act = js_str(m, "action");
+        if (act == "min") ShowWindow(g_hwnd, SW_MINIMIZE);
+        else if (act == "max") ShowWindow(g_hwnd, IsZoomed(g_hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+        else if (act == "close") PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
+        else if (act == "drag") { ReleaseCapture(); SendMessageW(g_hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0); }
         return;
     }
     if (cmd == "open") {
@@ -270,6 +278,8 @@ static void resize_webview()
     if (!g_controller) return;
     RECT r;
     GetClientRect(g_hwnd, &r);
+    const int edge = IsZoomed(g_hwnd) ? 0 : kResizeEdge;
+    r.left += edge; r.top += edge; r.right -= edge; r.bottom -= edge;
     g_controller->put_Bounds(r);
 }
 
@@ -366,7 +376,6 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_APP_POST: {
         std::unique_ptr<std::string> json(reinterpret_cast<std::string *>(lp));
-        log_line("post to page");
         if (g_webview) {
             std::wstring w = to_wide(*json);
             g_webview->PostWebMessageAsJson(w.c_str());
@@ -375,6 +384,26 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_ERASEBKGND:
         return 1;
+    case WM_NCCALCSIZE:
+        if (wp) return 0;   // the whole window is client area: no Windows title bar or frame
+        break;
+    case WM_NCHITTEST: {
+        RECT wr;
+        GetWindowRect(hwnd, &wr);
+        int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
+        if (IsZoomed(hwnd)) return HTCLIENT;
+        bool left = x < wr.left + kResizeEdge, right = x >= wr.right - kResizeEdge;
+        bool top = y < wr.top + kResizeEdge, bottom = y >= wr.bottom - kResizeEdge;
+        if (top && left) return HTTOPLEFT;
+        if (top && right) return HTTOPRIGHT;
+        if (bottom && left) return HTBOTTOMLEFT;
+        if (bottom && right) return HTBOTTOMRIGHT;
+        if (left) return HTLEFT;
+        if (right) return HTRIGHT;
+        if (top) return HTTOP;
+        if (bottom) return HTBOTTOM;
+        return HTCLIENT;
+    }
     case WM_CLOSE:
         KillTimer(hwnd, TIMER_DEVICES);
         g_open.clear();
@@ -406,10 +435,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     wc.lpszClassName = kClass;
     RegisterClassExW(&wc);
 
-    RECT r{ 0, 0, kWidth, kHeight };
-    AdjustWindowRectEx(&r, WS_OVERLAPPEDWINDOW, FALSE, 0);
-    g_hwnd = CreateWindowExW(0, kClass, kTitle, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
-                             r.right - r.left, r.bottom - r.top, nullptr, nullptr, inst, nullptr);
+    g_hwnd = CreateWindowExW(0, kClass, kTitle, WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
+                             CW_USEDEFAULT, CW_USEDEFAULT, kWidth, kHeight, nullptr, nullptr, inst, nullptr);
     if (!g_hwnd) return 1;
     ShowWindow(g_hwnd, show);
 

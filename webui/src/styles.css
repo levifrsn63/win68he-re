@@ -558,3 +558,10 @@ main { animation: fade .35s ease both; }
 .connect-card p { margin: 0 0 24px; opacity: .75; font-size: 14px; }
 .connect-card .btnrow { justify-content: center; }
 .connect-card .link { display: inline-block; margin-top: 18px; color: #cfd3da; font-size: 13px; }
+
+/* desktop app: custom window bar (only rendered inside the desktop host) */
+.desktop-bar { display: flex; align-items: stretch; height: 32px; -webkit-user-select: none; user-select: none; background: transparent; }
+.desktop-bar .drag { flex: 1; }
+.desktop-bar button { width: 46px; border: 0; background: transparent; display: grid; place-items: center; color: inherit; cursor: default; }
+.desktop-bar button:hover { background: rgba(127, 127, 135, .18); }
+.desktop-bar button.close:hover { background: #e81123; color: #fff; }
