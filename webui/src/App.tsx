@@ -1,4 +1,4 @@
-import { VscChromeClose, VscChromeMaximize, VscChromeMinimize } from "react-icons/vsc";
+import { VscChromeClose, VscChromeMaximize, VscChromeMinimize, VscListSelection, VscCloudDownload } from "react-icons/vsc";
 import Silk from "./components/Silk/Silk";
 import "./components/Silk/Silk.css";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -68,6 +68,10 @@ export interface Api {
 }
 
 type SaveState = "idle" | "pending" | "saved" | "error";
+
+// The desktop layout applies inside the desktop app, or in a browser with ?desk for previewing it.
+const deskMode = isDesktop || (typeof location !== "undefined" && new URLSearchParams(location.search).has("desk"));
+if (deskMode && typeof document !== "undefined") document.documentElement.classList.add("desk");
 
 export default function App() {
   const [dev, setDev] = useState<Device | null>(null);
@@ -357,9 +361,35 @@ function DesktopBar() {
   );
 }
 
+function DeskShell({ children, right, route, go, busy }: {
+  children: React.ReactNode; right?: React.ReactNode; route: Route; go: (r: Route) => void; busy: boolean;
+}) {
+  const item = (r: Route, icon: React.ReactNode, label: string) => (
+    <button className={`side-item ${route === r ? "on" : ""}`} disabled={busy} onClick={() => go(r)} title={label}>
+      {icon}<span>{label}</span>
+    </button>
+  );
+  return (
+    <div className="desk-app">
+      <div className="desk-top">
+        <DesktopBar />
+        <div className="desk-status">{right}</div>
+      </div>
+      <div className="desk-body">
+        <aside className="desk-side">
+          {item("configure", <VscListSelection />, "Keyboard")}
+          {item("firmware", <VscCloudDownload />, "Firmware")}
+        </aside>
+        <main className="desk-main">{children}</main>
+      </div>
+    </div>
+  );
+}
+
 function Shell({ children, right, route, go, busy }: {
   children: React.ReactNode; right?: React.ReactNode; route: Route; go: (r: Route) => void; busy: boolean;
 }) {
+  if (deskMode) return <DeskShell children={children} right={right} route={route} go={go} busy={busy} />;
   return (
     <div className="app">
       {isDesktop && <DesktopBar />}
