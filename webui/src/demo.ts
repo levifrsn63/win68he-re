@@ -9,12 +9,14 @@ export function demoKeyboard(): Keyboard {
     0xe1, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xe5, 0x52, 0x4e,
     0xe0, 0xe3, 0xe2, 0x2c, 0xe6, 0x0100, 0xe4, 0x50, 0x51, 0x4f];
   const st: DeviceState = {
-    info: { proto: 5, frames: 0, calibrated: true, fw: "0.6.0 (demo)" },
+    info: { proto: 8, frames: 0, calibrated: true, fw: "0.9.0 (demo)", socdPairs: 8, lightModes: 10 },
     keys: Array.from({ length: KEY_COUNT }, () => ({ actuation: 128, release: 121, rtPress: 0, rtRelease: 0, dzTop: 10, dzBottom: 10, continuous: false })),
     keymap: [base, base.map((c) => (c >= 0x1e && c <= 0x27 ? 0x3a + c - 0x1e : c === 0x0100 ? 0x0100 : 0x0001))],
-    light: { mode: 2, brightness: 96, speed: 3, overlay: false, c1: [255, 80, 0], c2: [0, 160, 255], sleepMin: 0 },
+    light: { mode: 2, brightness: 96, speed: 3, overlay: false, c1: [255, 80, 0], c2: [0, 160, 255], sleepMin: 0, scriptsOff: false },
     colors: Array.from({ length: KEY_COUNT }, () => [255, 255, 255] as [number, number, number]),
-    socd: Array.from({ length: 4 }, () => ({ a: 255, b: 255, mode: 0 })),
+    socd: Array.from({ length: 8 }, () => ({ a: 255, b: 255, mode: 0 })),
+    profile: { index: 0, count: 4 },
+    dks: Array.from({ length: 8 }, () => ({ a: 0, b: 0, deep: 230, mode: 0 })),
     nkro: true,
     scripts: [],
   };
@@ -42,6 +44,9 @@ export function demoKeyboard(): Keyboard {
       for (const index of indices) st.colors[index] = [...colors[index]];
     },
     writeAllColors: async (colors: DeviceState["colors"]) => { st.colors = structuredClone(colors); },
+    switchProfile: async (n: number) => { st.profile = { index: n, count: 4 }; },
+    writeDks: async (n: number, d: DeviceState["dks"][number]) => { st.dks[n] = d; },
+    sendAudio: async () => {},
     writeSocd: async (pairs: DeviceState["socd"]) => { st.socd = structuredClone(pairs); },
     writeNkro: async (nkro: boolean) => { st.nkro = nkro; }, save: noop, defaults: noop, recalibrate: noop, clearBottom: noop,
     readUsbName: async () => usbName, writeUsbName: async (name: string) => { usbName = name; },

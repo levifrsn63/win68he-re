@@ -3,7 +3,7 @@ import { buildBlob } from "./script/compiler";
 
 export const PROFILE_LIMIT = 64 * 1024;
 const FORMAT = "mirage68-settings";
-type Settings = Omit<DeviceState, "info">;
+type Settings = Omit<DeviceState, "info" | "profile" | "dks">;
 export interface Profile {
   format: typeof FORMAT;
   version: 1;
@@ -34,7 +34,7 @@ export function readProfile(text: string): Profile {
   if (new TextEncoder().encode(text).length > PROFILE_LIMIT) throw new Error("Profile exceeds 64 KB.");
   const root = object(JSON.parse(text), "profile");
   if (root.format !== FORMAT || root.version !== 1 || root.model !== "SI2828HEARGB")
-    throw new Error("Expected a Mirage 68 settings file for SI2828HEARGB.");
+    throw new Error("Expected a WIN68 HE settings file (SI2828HEARGB).");
   const travelMm = root.travelMm;
   if (typeof travelMm !== "number" || ![3.4, 3.5, 3.8, 4].includes(travelMm)) fail("switch travel");
   const s = object(root.settings, "settings");
@@ -65,7 +65,7 @@ export function readProfile(text: string): Profile {
       speed: int(light.speed, 10, "light speed", 1), overlay: bool(light.overlay, "light overlay"),
       c1: rgb(light.c1), c2: rgb(light.c2), sleepMin: int(light.sleepMin, 255, "sleep timer") },
     colors: list(s.colors, KEY_COUNT, "key colors").map(rgb),
-    socd: list(s.socd, SOCD_PAIRS, "SOCD pairs").map((value) => {
+    socd: (Array.isArray(s.socd) && (s.socd.length === 4 || s.socd.length === SOCD_PAIRS) ? s.socd : fail("SOCD pairs")).map((value: unknown) => {
       const pair = object(value, "SOCD pair");
       return { a: pin(pair.a), b: pin(pair.b), mode: int(pair.mode, 3, "SOCD mode") };
     }),

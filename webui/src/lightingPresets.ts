@@ -36,7 +36,7 @@ const horizontal = (key: LayoutKey, palette: RGB[]) => {
 };
 
 export const LIGHTING_PRESETS: LightingPreset[] = [
-  layout("Mirage", [0x4438db, 0x9f66ff, 0x53a4ff], horizontal, 145),
+  layout("Indigo", [0x4438db, 0x9f66ff, 0x53a4ff], horizontal, 145),
   layout("Afterglow", [0xff5e36, 0xffae41, 0x9947ee], horizontal),
   layout("Glacier", [0x224da9, 0x318eef, 0xadf1ff], horizontal),
   layout("Cherry Blossom", [0xffbdce, 0xef6390, 0x9949a3], (key, p) => p[Math.min(2, Math.floor(key.y / 2))]),

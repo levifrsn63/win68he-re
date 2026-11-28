@@ -14,6 +14,8 @@ uint16_t keys_bottom(int i);
 uint8_t keys_travel(int i);
 uint16_t keys_raw(int phase, int channel);
 bool keys_is_down(int i);
+void keys_gamepad(int8_t axes[6], uint16_t *buttons);
+uint8_t keys_mouse_buttons(void);
 
 /* called on every press/release with the code latched at press time (implemented by the application) */
 void keys_on_change(int key, bool down, uint16_t code);

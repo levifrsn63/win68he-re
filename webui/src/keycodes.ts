@@ -64,17 +64,36 @@ export const GROUPS: KeyGroup[] = [
   },
 ];
 
+export const MODS = ["Ctrl", "Shift", "Alt", "Win", "RCtrl", "RShift", "RAlt", "RWin"];
+const AXES = ["LX", "LY", "RX", "RY", "LT", "RT"];
+
+/** Firmware 0.8+ only. */
+export const GROUPS_V8: KeyGroup[] = [
+  { name: "Profiles", codes: [0, 1, 2, 3].map((n) => k(0x0120 + n, `P${n + 1}`, `Profile ${n + 1}`)) },
+  { name: "Mouse", codes: ["Left", "Right", "Middle", "Back", "Fwd"].map((b, n) => k(0x0130 + n, `M ${b}`, `Mouse ${b.toLowerCase()}`)) },
+  {
+    name: "Gamepad", codes: [
+      ...AXES.flatMap((a, i) => (i < 4 ? [k(0x6000 | (i << 1) | 1, `${a}−`), k(0x6000 | (i << 1), `${a}+`)] : [k(0x6000 | (i << 1), a, `${a} trigger`)])),
+      ...Array.from({ length: 16 }, (_, n) => k(0x6100 | n, `B${n + 1}`, `Button ${n + 1}`)),
+    ],
+  },
+  { name: "Two-stage", codes: Array.from({ length: 8 }, (_, n) => k(0x5000 | n, `2S ${n + 1}`, `Two-stage ${n + 1}`)) },
+];
+
 const BY_CODE = new Map<number, KeyCode>();
+for (const g of GROUPS_V8) for (const c of g.codes) BY_CODE.set(c.code, c);
 for (const g of GROUPS) for (const c of g.codes) if (!BY_CODE.has(c.code)) BY_CODE.set(c.code, c);
 
 export function codeLabel(code: number): string {
   const c = BY_CODE.get(code);
   if (c) return c.label;
   if ((code & 0xf000) === 0x2000) return `C${(code & 0xfff).toString(16)}`;
+  if ((code & 0xf800) === 0x4000) return `${codeLabel(code & 0xff)}/${MODS[(code >> 8) & 7]}`;
   return `0x${code.toString(16)}`;
 }
 
 export function codeName(code: number): string {
   const c = BY_CODE.get(code);
+  if (!c && (code & 0xf800) === 0x4000) return `${codeName(code & 0xff)}, ${MODS[(code >> 8) & 7]} when held`;
   return c ? c.name ?? c.label : codeLabel(code);
 }

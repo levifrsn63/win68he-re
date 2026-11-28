@@ -18,6 +18,14 @@
 #define RIPPLES         8
 
 static uint8_t  s_heat[KEY_COUNT];
+static uint16_t s_count[KEY_COUNT];            /* heatmap: recent presses per key */
+static uint8_t  s_audio[16];                   /* audio bands from the host, 0..255 */
+static uint32_t s_audio_at;
+static uint32_t s_flash_until;                 /* profile switch indicator */
+static uint8_t  s_flash_profile;
+
+void lighting_set_audio(const uint8_t bands[16]) { memcpy(s_audio, bands, 16); s_audio_at = millis(); }
+void lighting_profile_flash(int n) { s_flash_profile = (uint8_t)n; s_flash_until = millis() + 700; }
 static uint32_t s_last, s_last_input;
 static uint32_t s_phase;
 static struct { uint8_t x4, y; uint32_t t0; } s_rip[RIPPLES];
@@ -50,6 +58,7 @@ void lighting_key_event(int key, bool down)
     if (!down || (unsigned)key >= KEY_COUNT)
         return;
     s_heat[key] = 255;
+    s_count[key] = s_count[key] > 960 ? 1000 : s_count[key] + 40;
     s_rip[s_rip_next].x4 = g_keys[key].x4;
     s_rip[s_rip_next].y = g_keys[key].y;
     s_rip[s_rip_next].t0 = millis() | 1;
@@ -155,6 +164,24 @@ void lighting_task(void)
         case LIGHT_CUSTOM:
             r = g_cfg.color[i][0]; g = g_cfg.color[i][1]; b = g_cfg.color[i][2];
             break;
+        case LIGHT_HEATMAP: {                     /* cold blue -> hot red with use */
+            uint16_t c = s_count[i];
+            if (c) hsv((uint16_t)(1024 - (uint32_t)c * 1024 / 1000), 255, &r, &g, &b);
+            else { r = 0; g = 0; b = 24; }
+            break;
+        }
+        case LIGHT_AUDIO: {                       /* spectrum bars, bottom row = loudest */
+            bool live = now - s_audio_at < 2000;
+            uint8_t level = live ? s_audio[(g_keys[i].x4 * 16 / 65) & 15] : 0;
+            uint8_t need = (uint8_t)((4 - y) * 51);
+            if (live && level > need) {
+                uint8_t t = (uint8_t)(y * 63);
+                r = (uint8_t)((l->c2[0] * (255 - t) + l->c1[0] * t) / 255);
+                g = (uint8_t)((l->c2[1] * (255 - t) + l->c1[1] * t) / 255);
+                b = (uint8_t)((l->c2[2] * (255 - t) + l->c1[2] * t) / 255);
+            } else { r = sc(l->c1[0], 18); g = sc(l->c1[1], 18); b = sc(l->c1[2], 18); }
+            break;
+        }
         default:
             break;
         }
@@ -165,6 +192,11 @@ void lighting_task(void)
         }
         uint8_t srgb[3];
         if (script_led(i, srgb)) { r = srgb[0]; g = srgb[1]; b = srgb[2]; }   /* scripts win */
+        if ((int32_t)(s_flash_until - now) > 0 && g_keys[i].usage >= 0x1E && g_keys[i].usage <= 0x21) {
+            uint8_t v = g_keys[i].usage - 0x1E == s_flash_profile ? 255 : 30;   /* 1..4 show the profile */
+            r = g = b = v;
+        }
+        if (s_count[i] && (now & 3) == 0) s_count[i]--;        /* heatmap cools over ~40 s */
         if (s_heat[i]) {
             uint8_t d = 4 + l->speed * 2;
             s_heat[i] = s_heat[i] > d ? s_heat[i] - d : 0;

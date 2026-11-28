@@ -1,15 +1,14 @@
 import { useConfirmation } from "../components/Confirmation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Api } from "../App";
-import Keyboard from "../components/Keyboard3D";
+import { DOCS_URL, type Api } from "../App";
+import { useBoard } from "../board";
 import { KEYS } from "../components/Keyboard";
 import CodeEditor from "../components/CodeEditor";
-import { useLedPreview } from "../useLedPreview";
-import { buildBlob, check, compileAll, type ScriptSource } from "../script/compiler";
+import { buildBlob, compileAll, ScriptError, type ScriptSource } from "../script/compiler";
 import { ScriptSim, type OutEvent } from "../script/vm";
 import { codeName, keyIndex } from "../script/keynames";
 import { EXAMPLES, REFERENCE } from "../script/examples";
-import { KC_SCRIPT, SCRIPT_MAX, SCRIPT_PROTOCOL } from "../script/opcodes";
+import { KC_SCRIPT, SCRIPT_MAX, SCRIPT_PROTO_V4 } from "../script/opcodes";
 import { Slider } from "../components/controls";
 
 const STARTER: ScriptSource = { name: EXAMPLES[0].name, src: EXAMPLES[0].src };
@@ -29,12 +28,19 @@ export default function Scripts({ api }: { api: Api }) {
   const previewDown = useRef(new Set<number>());
   const [showRef, setShowRef] = useState(false);
   const [showEx, setShowEx] = useState(false);
-  const leds = useLedPreview(api);
 
   const importFile = useRef<HTMLInputElement>(null);
   const s = scripts[cur];
   const opt = { travelMm };
-  const err = useMemo(() => check(s.src, opt), [s.src, travelMm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const compiled = useMemo(() => {
+    try { return { prog: compileAll(scripts, opt), err: null, where: -1 }; }
+    catch (e) {
+      const x = e as ScriptError & { script?: number };
+      return { prog: null, err: x instanceof ScriptError ? x : new ScriptError(String(e), 1, 1), where: x.script ?? -1 };
+    }
+  }, [scripts, travelMm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const err = compiled.where === cur ? compiled.err : null;
+  const otherErr = compiled.err && compiled.where !== cur ? compiled.where : -1;
   const dirty = JSON.stringify(scripts) !== saved;
 
   const edit = (patch: Partial<ScriptSource>) => setScripts(scripts.map((x, i) => (i === cur ? { ...x, ...patch } : x)));
@@ -51,8 +57,8 @@ export default function Scripts({ api }: { api: Api }) {
       setSaving(true);
       setStatus("Saving…");
       const blob = buildBlob(draft, opt);
-      if (blob[4] === 2 && st.info.proto < SCRIPT_PROTOCOL)
-        throw new Error("Sequences and await require firmware 0.5.0 or later");
+      if (st.info.proto < SCRIPT_PROTO_V4)
+        throw new Error("Scripts need firmware 0.9.0 or later. Update it on the Firmware page.");
       await api.dev.uploadScripts(blob, (f) => setStatus(`Saving ${Math.round(f * 100)}%`));
       api.rememberScripts(draft);
       setSaved(JSON.stringify(draft));
@@ -156,13 +162,13 @@ export default function Scripts({ api }: { api: Api }) {
   const triggerKey = [...bound][0] ?? KEYS.findIndex((k) => k.hid === 0x0a);   // preview "self" on G if unbound
 
   const sim = useMemo(() => {
-    if (err) return null;
-    return new ScriptSim(compileAll([{ name: "", src: s.src }], { travelMm }), triggerKey, {
+    if (!compiled.prog) return null;
+    return new ScriptSim(compiled.prog, triggerKey, {
       held: () => holding.current,
       travel: () => (holding.current ? (depthRef.current / travelMm) * 100 : 0),
       keyDown: (k) => previewDown.current.has(k) || (k === triggerKey && holding.current),
     });
-  }, [s.src, err, triggerKey, travelMm]);
+  }, [compiled.prog, triggerKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     holding.current = false;
@@ -183,8 +189,9 @@ export default function Scripts({ api }: { api: Api }) {
 
   const pressPreview = (down: boolean) => {
     if (down && !holding.current) sim?.input(triggerKey);
+    if (!down && holding.current) sim?.release(triggerKey);
     holding.current = down;
-    sim?.start(0, down);
+    sim?.start(cur, down);
   };
 
   const previewInput = (event: React.KeyboardEvent<HTMLInputElement>, down: boolean) => {
@@ -202,165 +209,141 @@ export default function Scripts({ api }: { api: Api }) {
       previewDown.current.add(key);
       sim?.input(key);
       sim?.tick();
-    } else if (!down) previewDown.current.delete(key);
+    } else if (!down) {
+      previewDown.current.delete(key);
+      sim?.release(key);
+    }
   };
 
   const typed = useMemo(() => renderTyped(events), [events]);
   const ledColor = (i: number) => {
     const o = sim?.leds.get(i);
-    return o ? `rgb(${o.join(",")})` : leds[i];
+    return o ? `rgb(${o.join(",")})` : undefined;
   };
+  const installed = JSON.parse(saved) as ScriptSource[];
+  const stateOf = (i: number) => {
+    const inst = installed[i];
+    if (!inst) return { label: "New", cls: "new" };
+    return inst.src === scripts[i].src && inst.name === scripts[i].name
+      ? { label: "Installed", cls: "ok" } : { label: "Changed", cls: "changed" };
+  };
+  const bindingsOf = (slot: number) => st.keymap.flatMap((row, layer) => row.flatMap((code, key) =>
+    code === (KC_SCRIPT | slot) ? [(layer ? "Fn+" : "") + KEYS[key].label] : []));
+
+  useBoard({ selected: bound, onSelect: () => {}, onKey: toggleBind, color: ledColor });
 
   return (
     <div className="page">
       {confirmation}
-      <section className="card script-manager" aria-labelledby="installed-scripts">
-        <div className="manager-heading">
-          <div><h2 id="installed-scripts">Installed scripts</h2>
-            <p>{st.scripts.length} of {SCRIPT_MAX} slots used{dirty ? " · Unsaved editor changes" : ""}</p></div>
-          <div className="btnrow">
-            <button className="btn" disabled={!canManage || saving || managerBusy} onClick={readInstalled}>Read keyboard</button>
-            <button className="btn" disabled={!canManage || saving || managerBusy} onClick={() => manage(async () => {
-              await api.dev.stopScripts(); sim?.stopAll(); setManagerStatus("All scripts stopped.");
-            })}>Stop scripts</button>
-            <button className="btn danger" disabled={!st.scripts.length || saving || managerBusy} onClick={() => remove(0, true)}>
-              Clear installed
-            </button>
-          </div>
-        </div>
-        {!canManage && <p className="hint">Update the keyboard firmware to manage scripts.</p>}
-        {canManage && !st.scripts.length && <p className="hint">No scripts on this keyboard. Save from the editor to install one.</p>}
-        {st.scripts.map((script, slot) => {
-          const bindings = st.keymap.flatMap((row, layer) => row.flatMap((code, key) =>
-            code === (KC_SCRIPT | slot) ? [(layer === 0 ? "Base " : "Fn ") + KEYS[key].label] : []));
-          return <div className="installed-row" key={slot}>
-            <div><strong>{script.name || "Untitled script"}</strong>
-              <p>{bindings.join(", ") || "No key bindings"}</p></div>
-            <div className="btnrow">
-              <button className="btn" disabled={saving || managerBusy || dirty} onClick={() => setCur(slot)}>Edit</button>
-              <button className="btn" disabled={saving || managerBusy} onClick={() => manage(async () => {
-                await api.dev.runScript(slot); setManagerStatus("Run requested for " + (script.name || "the script") + ".");
-              })}>Run installed</button>
-              <button className="btn danger" disabled={saving || managerBusy || dirty} onClick={() => remove(slot)}>Remove</button>
-            </div>
-          </div>;
-        })}
-        {managerStatus && <p role="status">{managerStatus}</p>}
-      </section>
-      <Keyboard
-        selected={bound}
-        onSelect={() => {}}
-        onKey={toggleBind}
-        color={ledColor}
-        active={(i) => !!api.live?.down[i]}
-      />
       <div className="selbar">
-        <span className="scope">{bound.size ? [...bound].map((i) => KEYS[i].label).join(", ") : "Not bound"}</span>
-        <span className="muted">{bound.size ? "runs this script — click keys to change" : "Click keys on the board to run this script"}</span>
+        <span className="scope">{s.name || "Untitled"}</span>
+        <span className="muted">{bound.size
+          ? <>runs on <b className="kbd">{[...bound].map((i) => KEYS[i].label).join(", ")}</b> · click keys to change</>
+          : "Click keys on the board to run this script"}</span>
       </div>
 
       <fieldset className="scripts-workspace" disabled={saving || managerBusy}>
-      <div className="script-tabs">
-        {scripts.map((x, i) => (
-          <button key={i} className={i === cur ? "on" : ""} onClick={() => setCur(i)}>{x.name || `Script ${i + 1}`}</button>
-        ))}
-        {scripts.length < SCRIPT_MAX && <button className="add" onClick={() => add()}>+</button>}
-        <div className="spacer" />
-        <div className="menu-wrap">
-          <button className="link" onClick={() => setShowEx(!showEx)}>Examples</button>
-          {showEx && (
-            <div className="menu">
-              {EXAMPLES.map((ex) => (
-                <button key={ex.name} onClick={() => { add({ name: ex.name, src: ex.src }); setShowEx(false); }}>
-                  <b>{ex.name}</b><span>{ex.about}</span>
+        <div className="scripts-layout">
+          <aside className="script-list">
+            <div className="script-list-head">
+              <span className="label">Scripts · {scripts.length}/{SCRIPT_MAX}</span>
+              <div className="menu-wrap">
+                <button className="link" onClick={() => setShowEx(!showEx)}>+ New</button>
+                {showEx && (
+                  <div className="menu left">
+                    <button onClick={() => { add(); setShowEx(false); }}><b>Blank script</b><span>Start from an empty handler</span></button>
+                    {EXAMPLES.map((ex) => (
+                      <button key={ex.name} onClick={() => { add({ name: ex.name, src: ex.src }); setShowEx(false); }}>
+                        <b>{ex.name}</b><span>{ex.about}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            {scripts.map((x, i) => {
+              const state = stateOf(i), binds = bindingsOf(i);
+              return (
+                <button key={i} className={i === cur ? "script-item on" : "script-item"} onClick={() => setCur(i)}>
+                  <span className="script-item-top"><b>{x.name || `Script ${i + 1}`}</b><i className={`state ${state.cls}`}>{state.label}</i></span>
+                  <span className="script-item-sub">{compiled.where === i ? "Has an error" : binds.join(", ") || "Not bound"}</span>
                 </button>
-              ))}
+              );
+            })}
+            <div className="script-list-foot">
+              <button className="link" onClick={exportScripts}>Export</button>
+              <button className="link" onClick={() => importFile.current?.click()}>Import</button>
+              <button className="link" disabled={!canManage} onClick={readInstalled}>Reload</button>
+              <input ref={importFile} type="file" accept=".json,application/json" hidden onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                e.currentTarget.value = "";
+                if (file) void importScripts(file);
+              }} />
             </div>
-          )}
+          </aside>
+
+          <section className="panel script-edit">
+            <div className="script-head">
+              <input className="name" value={s.name} onChange={(e) => edit({ name: e.target.value })} placeholder="Name" />
+              <button className="link" onClick={() => setShowRef(!showRef)}>{showRef ? "Hide reference" : "Reference"}</button>
+              <a className="link" href={DOCS_URL + "scripting"} target="_blank" rel="noreferrer">Guide</a>
+              <button className="link" onClick={() => {
+                if (cur < st.scripts.length) void remove(cur);
+                else if (scripts.length > 1) { setScripts(scripts.filter((_, i) => i !== cur)); setCur(Math.max(0, cur - 1)); }
+              }}>Delete</button>
+            </div>
+            <CodeEditor value={s.src} onChange={(src) => edit({ src })} errorLine={err?.line} />
+            {showRef && (
+              <dl className="ref">
+                {REFERENCE.map(([a, b]) => (<div key={a}><dt><code>{a}</code></dt><dd>{b}</dd></div>))}
+              </dl>
+            )}
+            <div className="script-foot">
+              {err ? <span className="err-inline">Line {err.line}: {err.message}</span>
+                : otherErr >= 0 ? <span className="err-inline">“{scripts[otherErr].name || `Script ${otherErr + 1}`}” has an error</span>
+                : <span className="ok-inline">No errors</span>}
+              <div className="spacer" />
+              <span className="muted">{status}</span>
+              <button className="btn primary" disabled={saving || !!compiled.err || !dirty} onClick={() => save()}>
+                {saving ? "Saving…" : dirty ? "Save to keyboard" : "All installed"}
+              </button>
+            </div>
+          </section>
+
+          <section className="panel preview">
+            <h3>Preview</h3>
+            <p className="hint">Runs here exactly like on the keyboard. </p>
+            <button className={holding.current ? "hold on" : "hold"} disabled={!sim}
+              onPointerDown={() => pressPreview(true)} onPointerUp={() => pressPreview(false)}
+              onPointerLeave={() => holding.current && pressPreview(false)}
+              onPointerCancel={() => holding.current && pressPreview(false)}>
+              {holding.current ? "Holding" : "Hold to test"}
+            </button>
+            <div className="row">
+              <div className="row-head"><span>Press depth</span><span className="val">{depth.toFixed(1)} mm</span></div>
+              <Slider min={0.1} max={travelMm} step={0.1} value={depth} onChange={setDepth} />
+            </div>
+            <input className="preview-input" aria-label="Preview keyboard input" placeholder="Click here, then type to send other keys" readOnly
+              onKeyDown={(e) => previewInput(e, true)} onKeyUp={(e) => previewInput(e, false)}
+              onBlur={() => previewDown.current.clear()} />
+            <div className="out">
+              <div className="out-head"><span>Output</span><button className="link" onClick={() => setEvents([])}>Clear</button></div>
+              <div className="typed">{typed || <span className="muted">Nothing yet</span>}</div>
+              <div className="timeline">
+                {events.slice(-12).map((e, i) => (
+                  <div key={i} className={e.down ? "ev down" : "ev"}>
+                    <span className="sign">{e.down ? "↓" : "↑"}</span><span>{codeName(e.code)}</span><span className="muted">{e.t} ms</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="btnrow">
+              <button className="btn" disabled={dirty || saving} title={dirty ? "Save first" : ""} onClick={() => api.dev.runScript(cur)}>Run on keyboard</button>
+              <button className="btn" onClick={() => manage(async () => { await api.dev.stopScripts(); sim?.stopAll(); setManagerStatus("Stopped."); })}>Stop all</button>
+            </div>
+            {managerStatus && <p className="hint" role="status">{managerStatus}</p>}
+          </section>
         </div>
-        <button className="link" onClick={exportScripts}>Export</button>
-        <button className="link" onClick={() => importFile.current?.click()}>Import</button>
-        <input ref={importFile} type="file" accept=".json,application/json" hidden onChange={(e) => {
-          const file = e.currentTarget.files?.[0];
-          e.currentTarget.value = "";
-          if (file) void importScripts(file);
-        }} />
-        <button className="link" onClick={() => setShowRef(!showRef)}>{showRef ? "Hide reference" : "Reference"}</button>
-      </div>
-
-      <div className="script-grid">
-        <section className="panel script-edit">
-          <div className="script-head">
-            <input className="name" value={s.name} onChange={(e) => edit({ name: e.target.value })} placeholder="Name" />
-            {scripts.length > 1 && cur >= st.scripts.length && <button className="link" onClick={() => {
-              setScripts(scripts.filter((_, i) => i !== cur));
-              setCur(Math.max(0, cur - 1));
-            }}>Delete draft</button>}
-          </div>
-          <CodeEditor value={s.src} onChange={(src) => edit({ src })} errorLine={err?.line} />
-          <div className="script-foot">
-            {err ? <span className="err-inline">Line {err.line}: {err.message}</span> : <span className="ok-inline">Ready</span>}
-            <div className="spacer" />
-            <span className="muted">{status}</span>
-            <button className="btn primary" disabled={saving || !!err || !dirty} onClick={() => save()}>{dirty ? "Save to keyboard" : "Saved"}</button>
-          </div>
-          {showRef && (
-            <dl className="ref">
-              {REFERENCE.map(([a, b]) => (<div key={a}><dt><code>{a}</code></dt><dd>{b}</dd></div>))}
-            </dl>
-          )}
-        </section>
-
-        <section className="panel preview">
-          <h3>Preview</h3>
-          <p className="hint">Use the simulated keys to test input and inspect script output.</p>
-          <button
-            className={holding.current ? "hold on" : "hold"}
-            disabled={!sim}
-            onPointerDown={() => pressPreview(true)}
-            onPointerUp={() => pressPreview(false)}
-            onPointerLeave={() => holding.current && pressPreview(false)}
-            onPointerCancel={() => holding.current && pressPreview(false)}
-          >
-            {holding.current ? "Holding" : "Hold to test"}
-          </button>
-          <div className="row">
-            <div className="row-head"><span>Press depth</span><span className="val">{depth.toFixed(1)} mm</span></div>
-            <Slider min={0.1} max={travelMm} step={0.1} value={depth} onChange={setDepth} />
-          </div>
-          <input aria-label="Preview keyboard input" placeholder="Focus here and press keys" readOnly
-            onKeyDown={(e) => previewInput(e, true)} onKeyUp={(e) => previewInput(e, false)}
-            onBlur={() => previewDown.current.clear()} />
-          <div className="btnrow">
-            <select aria-label="Simulated physical key" value={previewKey} onChange={(e) => setPreviewKey(Number(e.target.value))}>
-              {KEYS.map((k) => <option key={k.i} value={k.i}>{k.label}</option>)}
-            </select>
-            <button className="btn" disabled={!sim} onClick={() => {
-              previewDown.current.add(previewKey);
-              sim?.input(previewKey);
-              sim?.tick();
-              previewDown.current.delete(previewKey);
-            }}>Tap preview key</button>
-          </div>
-          <div className="out">
-            <div className="out-head"><span>Output</span><button className="link" onClick={() => setEvents([])}>Clear</button></div>
-            <div className="typed">{typed || <span className="muted">Nothing yet</span>}</div>
-            <div className="timeline">
-              {events.slice(-14).map((e, i) => (
-                <div key={i} className={e.down ? "ev down" : "ev"}>
-                  <span className="sign">{e.down ? "↓" : "↑"}</span>
-                  <span>{codeName(e.code)}</span>
-                  <span className="muted">{e.t} ms</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="btnrow">
-            <button className="btn" disabled={dirty || saving} title={dirty ? "Save first" : ""} onClick={() => api.dev.runScript(cur)}>Run on keyboard</button>
-            <button className="btn" onClick={() => { api.dev.stopScripts(); sim?.stopAll(); }}>Stop all</button>
-          </div>
-        </section>
-      </div>
       </fieldset>
     </div>
   );

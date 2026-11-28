@@ -19,6 +19,12 @@ export interface KeyboardProps {
   muted?: (i: number) => boolean;
   sub?: (i: number) => string | undefined;
   onKey?: (i: number) => void;
+  onUnavailable?: () => void;
+  aspect?: number;   // canvas height / width
+  /** Camera offset from the default angle (radians), eased toward on change. */
+  pose?: { yaw: number; pitch: number };
+  /** Read the props fresh every frame instead of from the last render. */
+  source?: () => KeyboardProps;
   showcase?: {
     progress: () => number;
     onReady: () => void;
@@ -42,7 +48,7 @@ const TRAVEL_MM = 3.4, LIFT_MM = 0.9;
 const ROW_H = [9.6, 8.1, 7.5, 8.0, 8.4];      // row sculpt: height (mm)
 const ROW_TILT = [8, 3, -1, -5, -8];          // and top tilt (deg, + faces the user)
 
-const BG = new THREE.Color("#161618");        // lands on the page colour after tone mapping
+const BG = new THREE.Color("#0e0e12");        // lands on the stage colour (#060608) after tone mapping
 const CAP = new THREE.Color("#141416");
 const CAP_SEL = new THREE.Color("#2e2415");
 const ACCENT = "#e8a33d";
@@ -211,17 +217,18 @@ export default function Keyboard3D(props: KeyboardProps) {
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
     catch (error) {
-      if (!showcase) throw error;
-      showcase.onUnavailable();
+      const fallback = showcase?.onUnavailable ?? propsRef.current.onUnavailable;
+      if (!fallback) throw error;
+      fallback();
       return;
     }
-    const pixelRatio = Math.min(devicePixelRatio, showcase ? 1.35 : 2);
+    const pixelRatio = Math.min(devicePixelRatio, 2);
     renderer.setPixelRatio(pixelRatio);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = showcase ? new THREE.Color("#191521") : BG;
+    scene.background = BG;
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environmentIntensity = 0.35;
@@ -235,7 +242,7 @@ export default function Keyboard3D(props: KeyboardProps) {
     rimLight.position.set(120, 140, -300);
     scene.add(keyLight, rimLight);
 
-    const composer = new EffectComposer(renderer);
+    const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }));
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.45, 0.86);
     composer.addPass(bloom);
@@ -333,6 +340,8 @@ export default function Keyboard3D(props: KeyboardProps) {
     });
 
     const view = { yaw: 0, pitch: 0, tYaw: 0, tPitch: 0 };
+    const P = (): KeyboardProps => { const r = propsRef.current; return r.source ? r.source() : r; };
+    const pose = { ...(P().pose ?? { yaw: 0, pitch: 0 }) };
     let storyProgress = showcase?.progress() ?? 0;
     const par = { x: 0, y: 0 }, parT = { x: 0, y: 0 };
     let dist = 1000;
@@ -342,9 +351,9 @@ export default function Keyboard3D(props: KeyboardProps) {
     };
     const place = () => {
       if (showcase) storyProgress += (showcase.progress() - storyProgress) * 0.13;
-      const yaw = (showcase ? 0.21 - 0.14 * storyProgress : 0) + view.yaw + par.x * 0.04;
+      const yaw = (showcase ? 0.21 - 0.14 * storyProgress : 0) + pose.yaw + view.yaw + par.x * 0.04;
       const elevation = showcase ? 20 + 24 * storyProgress : 50;
-      const pitch = THREE.MathUtils.degToRad(elevation) + view.pitch + (showcase ? 0 : par.y * 0.04);
+      const pitch = THREE.MathUtils.degToRad(elevation) + pose.pitch + view.pitch + (showcase ? 0 : par.y * 0.04);
       camera.position.set(
         target.x + Math.sin(yaw) * dist * Math.cos(pitch),
         target.y + Math.sin(pitch) * dist,
@@ -353,7 +362,7 @@ export default function Keyboard3D(props: KeyboardProps) {
       camera.lookAt(target);
     };
     const resize = () => {
-      const w = el.clientWidth, h = Math.round(w * 0.42);
+      const w = el.clientWidth, h = Math.round(w * (propsRef.current.aspect ?? 0.42));
       renderer.setSize(w, h, false);
       composer.setPixelRatio(pixelRatio);
       composer.setSize(w, h);
@@ -386,7 +395,7 @@ export default function Keyboard3D(props: KeyboardProps) {
       if (e.button !== 0) return;
       const i = pick(e);
       if (i === null) return;
-      const p = propsRef.current;
+      const p = P();
       if (p.onKey) { p.onKey(i); return; }
       if (!p.onSelect || !p.selected) return;
       if (p.single) { p.onSelect(new Set([i])); return; }
@@ -407,9 +416,10 @@ export default function Keyboard3D(props: KeyboardProps) {
       hover = i;
       renderer.domElement.style.cursor = i !== null ? "pointer" : "default";
       const d = drag.current;
-      if (d && i !== null && propsRef.current.onSelect && d.base.has(i) !== d.adding) {
+      const sel = P().onSelect;
+      if (d && i !== null && sel && d.base.has(i) !== d.adding) {
         d.adding ? d.base.add(i) : d.base.delete(i);
-        propsRef.current.onSelect(new Set(d.base));
+        sel(new Set(d.base));
       }
     };
     const onWinMove = (e: PointerEvent) => {
@@ -439,9 +449,13 @@ export default function Keyboard3D(props: KeyboardProps) {
       view.pitch += (view.tPitch - view.pitch) * 0.12;
       par.x += (parT.x - par.x) * 0.06;
       par.y += (parT.y - par.y) * 0.06;
+      const p = P();
+      const tp = p.pose ?? { yaw: 0, pitch: 0 };
+      // ease-out toward the tab's angle
+      pose.yaw += (tp.yaw - pose.yaw) * 0.075;
+      pose.pitch += (tp.pitch - pose.pitch) * 0.075;
       place();
 
-      const p = propsRef.current;
       for (const k of keys) {
         const i = k.i;
         const t = THREE.MathUtils.clamp(p.fill?.(i) ?? 0, 0, 1);

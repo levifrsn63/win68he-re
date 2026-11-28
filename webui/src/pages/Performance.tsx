@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { Api } from "../App";
 import type { KeyCfg } from "../hid";
-import Keyboard from "../components/Keyboard3D";
-import { useLedPreview } from "../useLedPreview";
+import { useBoard } from "../board";
+import { useLive } from "../live";
 import { Row, Slider, Toggle, Segmented } from "../components/controls";
 
 const PRESETS: { label: string; cfg: Partial<KeyCfg>; mm: { act: number; rt?: number } }[] = [
@@ -12,9 +12,8 @@ const PRESETS: { label: string; cfg: Partial<KeyCfg>; mm: { act: number; rt?: nu
 ];
 
 export default function Performance({ api }: { api: Api }) {
-  const { st, live, travelMm } = api;
+  const { st, travelMm } = api;
   const [sel, setSel] = useState<Set<number>>(new Set());
-  const leds = useLedPreview(api);
   const all = st.keys.map((_, i) => i);
   const idx = sel.size ? [...sel] : all;
   const first = st.keys[idx[0]];
@@ -35,76 +34,70 @@ export default function Performance({ api }: { api: Api }) {
     set({ actuation: a, release: Math.max(0, a - toU(0.1)), rtPress: rt, rtRelease: rt, continuous: !!p.mm.rt });
   };
 
+  useBoard({
+    selected: sel,
+    onSelect: setSel,
+    sub: (i) => (st.keys[i].rtPress ? `${fmt(st.keys[i].actuation)} RT` : fmt(st.keys[i].actuation)),
+  });
+
   return (
     <div className="page">
-      <Keyboard
-        selected={sel}
-        onSelect={setSel}
-        color={(i) => leds[i]}
-        fill={(i) => (live ? live.travel[i] / 255 : 0)}
-        active={(i) => !!live?.down[i]}
-        sub={(i) => (st.keys[i].rtPress ? `${fmt(st.keys[i].actuation)} RT` : fmt(st.keys[i].actuation))}
-      />
       <div className="selbar">
         <span className="scope">{sel.size ? `${sel.size} key${sel.size > 1 ? "s" : ""}` : "All keys"}</span>
-        <span className="muted">{sel.size ? "" : "Click or drag across keys to edit only those"}</span>
+        <span className="muted">{sel.size ? "" : "Click or drag keys to edit only those"}</span>
         <div className="spacer" />
-        {sel.size > 0 && <button className="link" onClick={() => setSel(new Set())}>Clear selection</button>}
+        {sel.size > 0 && <button className="link" onClick={() => setSel(new Set())}>Clear</button>}
       </div>
 
-      {(
-        <div className="panel two">
-          <section>
-            <h3>Actuation</h3>
-            <p className="hint">How far a key goes down before it registers.</p>
-            <Row label="Point" value={`${fmt(first.actuation)} mm`}>
-              <Slider min={0.1} max={travelMm - 0.1} step={0.05} value={Number(toMm(first.actuation).toFixed(2))} onChange={setActuation} />
+      <div className="cols">
+        <section className="panel">
+          <h3>Actuation</h3>
+          <Row label="Point" value={`${fmt(first.actuation)} mm`}>
+            <Slider min={0.1} max={travelMm - 0.1} step={0.05} value={Number(toMm(first.actuation).toFixed(2))} onChange={setActuation} />
+          </Row>
+          {!first.rtPress && (
+            <Row label="Release" value={`${fmt(first.release)} mm`}>
+              <Slider min={0} max={toMm(first.actuation)} step={0.05} value={Number(toMm(first.release).toFixed(2))}
+                onChange={(mm) => set({ release: Math.min(first.actuation - 1, toU(mm)) })} />
             </Row>
-            {!first.rtPress && (
-              <Row label="Release" value={`${fmt(first.release)} mm`}>
-                <Slider min={0} max={toMm(first.actuation)} step={0.05} value={Number(toMm(first.release).toFixed(2))}
-                  onChange={(mm) => set({ release: Math.min(first.actuation - 1, toU(mm)) })} />
-              </Row>
-            )}
-            <Row label="Presets">
-              <Segmented options={PRESETS.map((p) => ({ value: p.label, label: p.label }))} value="" onChange={(v) => applyPreset(PRESETS.find((p) => p.label === v)!)} />
-            </Row>
-            <h3>Dead zones</h3>
-            <p className="hint">Ignore tiny movement at the top and bottom of travel.</p>
-            <Row label="Top" value={`${fmt(first.dzTop)} mm`}>
-              <Slider min={0} max={0.6} step={0.02} value={Number(toMm(first.dzTop).toFixed(2))} onChange={(mm) => set({ dzTop: Math.round((mm / travelMm) * 255) })} />
-            </Row>
-            <Row label="Bottom" value={`${fmt(first.dzBottom)} mm`}>
-              <Slider min={0} max={0.6} step={0.02} value={Number(toMm(first.dzBottom).toFixed(2))} onChange={(mm) => set({ dzBottom: Math.round((mm / travelMm) * 255) })} />
-            </Row>
-          </section>
+          )}
+          <Segmented options={PRESETS.map((p) => ({ value: p.label, label: p.label }))} value="" onChange={(v) => applyPreset(PRESETS.find((p) => p.label === v)!)} />
+        </section>
 
-          <section>
-            <h3>Rapid trigger</h3>
-            <p className="hint">Release and re-press the moment the key changes direction, anywhere in its travel.</p>
-            <Toggle label="Enabled" on={!!first.rtPress} onChange={(on) => set(on ? { rtPress: toU(0.15), rtRelease: toU(0.15) } : { rtPress: 0, rtRelease: 0 })} />
-            {!!first.rtPress && (
-              <>
-                <Row label="Press sensitivity" value={`${fmt(first.rtPress)} mm`}>
-                  <Slider min={0.02} max={1} step={0.01} value={Number(toMm(first.rtPress).toFixed(2))} onChange={(mm) => set({ rtPress: toU(mm) })} />
-                </Row>
-                <Row label="Release sensitivity" value={`${fmt(first.rtRelease)} mm`}>
-                  <Slider min={0.02} max={1} step={0.01} value={Number(toMm(first.rtRelease).toFixed(2))} onChange={(mm) => set({ rtRelease: toU(mm) })} />
-                </Row>
-                <Toggle label="Continuous" on={first.continuous} onChange={(v) => set({ continuous: v })} />
-              </>
-            )}
-            {idx.length === 1 && live && (
-              <Meter travel={live.travel[idx[0]]} down={live.down[idx[0]]} cfg={first} toMm={toMm} />
-            )}
-          </section>
-        </div>
-      )}
+        <section className="panel">
+          <h3>Rapid trigger</h3>
+          <Toggle label="Enabled" on={!!first.rtPress} onChange={(on) => set(on ? { rtPress: toU(0.15), rtRelease: toU(0.15) } : { rtPress: 0, rtRelease: 0 })} />
+          <div className={first.rtPress ? "reveal open" : "reveal"}>
+            <div>
+              <Row label="Press" value={`${fmt(first.rtPress)} mm`}>
+                <Slider min={0.02} max={1} step={0.01} value={Number(toMm(first.rtPress || 1).toFixed(2))} onChange={(mm) => set({ rtPress: toU(mm) })} />
+              </Row>
+              <Row label="Release" value={`${fmt(first.rtRelease)} mm`}>
+                <Slider min={0.02} max={1} step={0.01} value={Number(toMm(first.rtRelease || 1).toFixed(2))} onChange={(mm) => set({ rtRelease: toU(mm) })} />
+              </Row>
+              <Toggle label="Continuous" on={first.continuous} onChange={(v) => set({ continuous: v })} />
+            </div>
+          </div>
+        </section>
+
+        <section className="panel">
+          <h3>Dead zones</h3>
+          <Row label="Top" value={`${fmt(first.dzTop)} mm`}>
+            <Slider min={0} max={0.6} step={0.02} value={Number(toMm(first.dzTop).toFixed(2))} onChange={(mm) => set({ dzTop: Math.round((mm / travelMm) * 255) })} />
+          </Row>
+          <Row label="Bottom" value={`${fmt(first.dzBottom)} mm`}>
+            <Slider min={0} max={0.6} step={0.02} value={Number(toMm(first.dzBottom).toFixed(2))} onChange={(mm) => set({ dzBottom: Math.round((mm / travelMm) * 255) })} />
+          </Row>
+          {idx.length === 1 && <Meter i={idx[0]} cfg={first} toMm={toMm} />}
+        </section>
+      </div>
     </div>
   );
 }
 
-function Meter({ travel, down, cfg, toMm }: { travel: number; down: boolean; cfg: KeyCfg; toMm: (u: number) => number }) {
+function Meter({ i, cfg, toMm }: { i: number; cfg: KeyCfg; toMm: (u: number) => number }) {
+  const live = useLive();
+  const travel = live?.travel[i] ?? 0, down = !!live?.down[i];
   const p = (u: number) => `${(u / 255) * 100}%`;
   return (
     <div className="meter">

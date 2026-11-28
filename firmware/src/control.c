@@ -44,9 +44,9 @@
 #include "usb_desc.h"
 #include "script.h"
 
-#define PROTO_VERSION 5
+#define PROTO_VERSION 8
 #define FW_MAJOR 0
-#define FW_MINOR 6
+#define FW_MINOR 9
 #define FW_PATCH 0
 
 static uint8_t s_resp[VENDOR_REPORT_SIZE];
@@ -140,7 +140,7 @@ static void handle(const uint8_t *q, uint16_t len)
         for (int p = 0; p < SOCD_PAIRS; p++) {
             g_cfg.socd[p].a = q[1 + 4 * p];
             g_cfg.socd[p].b = q[2 + 4 * p];
-            g_cfg.socd[p].mode = q[3 + 4 * p] <= 3 ? q[3 + 4 * p] : 0;
+            g_cfg.socd[p].mode = q[3 + 4 * p] <= 4 ? q[3 + 4 * p] : 0;
         }
         /* fallthrough */
     case 0x14:
@@ -218,6 +218,25 @@ static void handle(const uint8_t *q, uint16_t len)
     }
     case 0x44: script_run(q[1]); break;
     case 0x45: script_stop_all(); break;
+    case 0x19: {                                   /* DKS_SET slot a16 b16 deep mode */
+        uint8_t n = q[1];
+        if (n >= DKS_SLOTS) { r[1] = 1; break; }
+        g_cfg.dks[n] = (dks_slot_t){ .a = get16(&q[2]), .b = get16(&q[4]), .deep = q[6], .mode = q[7] ? 1 : 0 };
+    }   /* fallthrough */
+    case 0x18: {                                   /* DKS_GET slot */
+        uint8_t n = q[1];
+        if (n >= DKS_SLOTS) { r[1] = 1; break; }
+        r[2] = n; put16(&r[3], g_cfg.dks[n].a); put16(&r[5], g_cfg.dks[n].b); r[7] = g_cfg.dks[n].deep; r[8] = g_cfg.dks[n].mode;
+        break;
+    }
+    case 0x26: lighting_set_audio(&q[1]); break;   /* AUDIO 16 bands */
+    case 0x51:                                     /* PROFILE_SWITCH n */
+        if (q[1] >= PROFILES) { r[1] = 1; break; }
+        if (q[1] != g_cfg.profile) {
+            if (settings_switch_profile(q[1])) lighting_profile_flash(q[1]); else r[1] = 2;
+        }
+        /* fallthrough */
+    case 0x50: r[2] = g_cfg.profile; r[3] = PROFILES; break;   /* PROFILE_GET */
     case 0x7E:
         if (len >= 5 && memcmp(&q[1], "BOOT", 4) == 0) s_reboot_to_bl = true;
         else r[1] = 1;

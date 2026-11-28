@@ -27,8 +27,12 @@ static void usb_hw_init(void)
 
 void OTGHS_IRQHandler(void) { tud_int_handler(BOARD_TUD_RHPORT); }
 
+static int s_profile_key = -1;   /* profile requested by a KC_PROFILE key, handled in the main loop */
+
 void keys_on_change(int key, bool down, uint16_t code)
 {
+    if (down && code >= KC_PROFILE && code < KC_PROFILE + PROFILES)
+        s_profile_key = code - KC_PROFILE;
     lighting_key_event(key, down);
     if (down && code >= KC_LIGHT_NEXT && code <= KC_LIGHT_TOGGLE)
         lighting_action(code);
@@ -109,6 +113,45 @@ static void keyboard_task(void)
     }
 }
 
+/* Mouse (keys + scripts) and gamepad (analog keys) reports. */
+static void pointer_task(void)
+{
+    static uint8_t last_buttons;
+    if (tud_hid_n_ready(ITF_MOUSE)) {
+        uint8_t sb; int8_t dx, dy, wheel;
+        script_mouse(&sb, &dx, &dy, &wheel);
+        uint8_t buttons = (uint8_t)(keys_mouse_buttons() | sb);
+        if (buttons != last_buttons || dx || dy || wheel) {
+            if (tud_hid_n_mouse_report(ITF_MOUSE, 0, buttons, dx, dy, wheel, 0)) last_buttons = buttons;
+        }
+    }
+    static int8_t last_axes[6];
+    static uint16_t last_pad_buttons;
+    if (tud_hid_n_ready(ITF_GAMEPAD)) {
+        int8_t a[6]; uint16_t b;
+        keys_gamepad(a, &b);
+        script_gamepad(a, &b);
+        if (memcmp(a, last_axes, sizeof a) || b != last_pad_buttons) {
+            /* x, y = left stick; z, rz = right stick; rx, ry = triggers */
+            if (tud_hid_n_gamepad_report(ITF_GAMEPAD, 0, a[0], a[1], a[2], a[3], a[4], a[5], 0, b)) {
+                memcpy(last_axes, a, sizeof a);
+                last_pad_buttons = b;
+            }
+        }
+    }
+}
+
+/* Profile switches and script "save" write flash, so they run here rather than inside key/script code. */
+static void profile_task(void)
+{
+    int n = script_take_profile_request();
+    if (s_profile_key >= 0) { n = s_profile_key; s_profile_key = -1; }
+    if (n >= 0 && n != g_cfg.profile) {
+        if (settings_switch_profile(n)) lighting_profile_flash(n);
+    }
+    if (script_take_save_request()) settings_save();
+}
+
 void tud_hid_set_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t type,
                            uint8_t const *buf, uint16_t len)
 {
@@ -145,6 +188,8 @@ int main(void)
         keyboard_task();
         control_task();
         script_task();
+        pointer_task();
+        profile_task();
         lighting_task();
     }
 }

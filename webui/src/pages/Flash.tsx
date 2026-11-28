@@ -1,9 +1,9 @@
 import { useConfirmation } from "../components/Confirmation";
 import { useEffect, useState } from "react";
 import FilePicker from "../components/FilePicker";
-import SpotlightCard from "../components/SpotlightCard";
 import type { Keyboard } from "../hid";
 import { CUSTOM_URL, STOCK_URL, flashImage, selectBootloader, validateImage, type FirmwareImage } from "../flash";
+import { hid, hidAvailable } from "../transport";
 
 export default function Flash({ keyboard, demo, onBusy, connect, error }: {
   keyboard: Keyboard | null;
@@ -18,16 +18,16 @@ export default function Flash({ keyboard, demo, onBusy, connect, error }: {
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState({ done: 0, count: 0 });
-  const supported = !demo && "hid" in navigator;
+  const supported = !demo && hidAvailable();
 
   useEffect(() => {
     if (!boot) return;
     const disconnect = (event: HIDConnectionEvent) => {
       if (event.device === boot) setBoot(null);
     };
-    navigator.hid.addEventListener("disconnect", disconnect);
+    hid.addEventListener("disconnect", disconnect);
     return () => {
-      navigator.hid.removeEventListener("disconnect", disconnect);
+      hid.removeEventListener("disconnect", disconnect);
     };
   }, [boot]);
 
@@ -85,21 +85,22 @@ export default function Flash({ keyboard, demo, onBusy, connect, error }: {
   return (
     <div className="page narrow flash-page">
       {confirmation}
-      <div className="section-heading"><h1>Firmware</h1><p>Install Mirage or restore the original AULA firmware.</p></div>
-      <SpotlightCard className="flash-connect" spotlightColor="#ad8dff" intensity={0.13} flare={false} proximity={0}>
-        <h2>Connect your keyboard</h2>
-        <p>{keyboard ? "Mirage firmware is connected. Verify an image below to reboot into the bootloader."
-          : "Already running Mirage? Connect over USB. For a stock keyboard, use the bootloader below."}</p>
+      <div className="workspace-head"><div><span className="label">Firmware</span>
+        <p>Install the open firmware or restore the original AULA firmware.</p></div></div>
+      <section className="card">
+        <h3>Connect your keyboard</h3>
+        <p>{keyboard ? "Open firmware is connected. Choose an image below, then reboot into the bootloader."
+          : "Already on the open firmware? Connect over USB. A stock keyboard uses the bootloader steps below."}</p>
         {!keyboard && <button className="btn primary" disabled={!supported || !!busy}
           onClick={() => void run("keyboard", connect)}>Connect keyboard</button>}
         {keyboard && <span className="status"><span className="dot" />{demo ? "Demo" : "Connected"}</span>}
         {error && <p role="alert">{error}</p>}
-      </SpotlightCard>
+      </section>
       <section className="card">
         <h3>Firmware image</h3>
         <p>For the wired AULA WIN68 HE SI2828HEARGB. Check the model on the keyboard or its packaging.</p>
         <div className="btnrow">
-          <button className="btn primary" disabled={!!busy} onClick={loadCustom}>Use custom firmware 0.6.0</button>
+          <button className="btn primary" disabled={!!busy} onClick={loadCustom}>Use open firmware 0.9.0</button>
           <a className="btn" href={STOCK_URL} target="_blank" rel="noreferrer">Download AULA stock 3.14.30</a>
         </div>
         <FilePicker title="Choose a firmware image" formats=".bin or extracted AULA updater .exe"

@@ -28,7 +28,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/community",
+      "source": "/firmware",
       "destination": "/index.html"
     }
   ]

@@ -12,7 +12,7 @@
 
 #define CFG_TUD_ENDPOINT0_SIZE    64
 
-#define CFG_TUD_HID               4   /* 0 boot keyboard, 1 vendor control, 2 consumer, 3 NKRO */
+#define CFG_TUD_HID               6   /* 0 boot keyboard, 1 vendor control, 2 consumer, 3 NKRO, 4 mouse, 5 gamepad */
 #define CFG_TUD_HID_EP_BUFSIZE    64
 #define CFG_TUD_CDC               0
 #define CFG_TUD_MSC               0

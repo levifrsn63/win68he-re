@@ -47,6 +47,8 @@ uint8_t const *tud_descriptor_device_cb(void) { return (uint8_t const *)&k_devic
 static const uint8_t k_report_kbd[] = { TUD_HID_REPORT_DESC_KEYBOARD() };
 static const uint8_t k_report_vendor[] = { TUD_HID_REPORT_DESC_GENERIC_INOUT(VENDOR_REPORT_SIZE) };
 static const uint8_t k_report_consumer[] = { TUD_HID_REPORT_DESC_CONSUMER() };
+static const uint8_t k_report_mouse[] = { TUD_HID_REPORT_DESC_MOUSE() };
+static const uint8_t k_report_gamepad[] = { TUD_HID_REPORT_DESC_GAMEPAD() };
 static const uint8_t k_report_nkro[] = {
     0x05, 0x01, 0x09, 0x06, 0xA1, 0x01,             /* Generic Desktop, Keyboard, Application */
     0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7,             /* Key Codes E0..E7 */
@@ -62,13 +64,15 @@ uint8_t const *tud_hid_descriptor_report_cb(uint8_t itf)
     case ITF_KBD:      return k_report_kbd;
     case ITF_CONSUMER: return k_report_consumer;
     case ITF_NKRO:     return k_report_nkro;
+    case ITF_MOUSE:    return k_report_mouse;
+    case ITF_GAMEPAD:  return k_report_gamepad;
     default:           return k_report_vendor;
     }
 }
 
-enum { EP_KBD_IN = 0x81, EP_VND_OUT = 0x02, EP_VND_IN = 0x82, EP_CONS_IN = 0x83, EP_NKRO_IN = 0x84 };
+enum { EP_KBD_IN = 0x81, EP_VND_OUT = 0x02, EP_VND_IN = 0x82, EP_CONS_IN = 0x83, EP_NKRO_IN = 0x84, EP_MOUSE_IN = 0x85, EP_PAD_IN = 0x86 };
 
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + 3 * TUD_HID_DESC_LEN + TUD_HID_INOUT_DESC_LEN)
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + 5 * TUD_HID_DESC_LEN + TUD_HID_INOUT_DESC_LEN)
 
 /* bInterval 1: 125 us at high speed (8 kHz polling), 1 ms at full speed. */
 static const uint8_t k_config[] = {
@@ -78,6 +82,8 @@ static const uint8_t k_config[] = {
                              EP_VND_OUT, EP_VND_IN, VENDOR_REPORT_SIZE, 1),
     TUD_HID_DESCRIPTOR(ITF_CONSUMER, 6, HID_ITF_PROTOCOL_NONE, sizeof(k_report_consumer), EP_CONS_IN, 8, 1),
     TUD_HID_DESCRIPTOR(ITF_NKRO, 7, HID_ITF_PROTOCOL_NONE, sizeof(k_report_nkro), EP_NKRO_IN, 32, 1),
+    TUD_HID_DESCRIPTOR(ITF_MOUSE, 8, HID_ITF_PROTOCOL_MOUSE, sizeof(k_report_mouse), EP_MOUSE_IN, 8, 1),
+    TUD_HID_DESCRIPTOR(ITF_GAMEPAD, 9, HID_ITF_PROTOCOL_NONE, sizeof(k_report_gamepad), EP_PAD_IN, 16, 1),
 };
 
 uint8_t const *tud_descriptor_configuration_cb(uint8_t index)
@@ -120,6 +126,8 @@ static const char *const k_strings[] = {
     "Control",                  /* 5 */
     "Media",                    /* 6 */
     "Keyboard NKRO",            /* 7 */
+    "Mouse",                    /* 8 */
+    "Gamepad",                  /* 9 */
 };
 
 static uint16_t s_str[33];

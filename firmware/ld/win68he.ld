@@ -4,7 +4,8 @@
  *  0x08000000 - 0x08003FFF  stock bootloader (never touched; IAP refuses to write it anyway)
  *  0x08004000 - 0x0800FFFF  APP      vectors, code, rodata, .data init        (48 KB)
  *  0x08010000 - 0x080107FF  HEADER   bootloader header + info block, alone in one 2 KB sector
- *  0x08010800 - 0x0801FFFF  APP2     reserved for growth                      (62 KB)
+ *  0x08010800 - 0x0801DFFF  APP2     reserved for growth                      (54 KB)
+ *  0x0801E000 - 0x0801FFFF  PROFILES 4 stored profiles, one 2 KB sector each (settings.c)
  *  0x08020000 - 0x08020FFF  SCRIPTS  user scripts, two 2 KB sectors (script.c)
  *  0x08021000 - 0x080217FF  SETTINGS persistent settings, one 2 KB sector (settings.c)
  *  0x08021800 - 0x08021FFF  protected identity sector (bootloader never erases) — do not use
@@ -13,7 +14,7 @@ MEMORY
 {
     APP    (rx)  : ORIGIN = 0x08004000, LENGTH = 48K
     HEADER (r)   : ORIGIN = 0x08010000, LENGTH = 2K
-    APP2   (rx)  : ORIGIN = 0x08010800, LENGTH = 62K
+    APP2   (rx)  : ORIGIN = 0x08010800, LENGTH = 54K
     RAM    (rwx) : ORIGIN = 0x20000000, LENGTH = 96K
 }
 

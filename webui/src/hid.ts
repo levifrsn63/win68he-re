@@ -2,7 +2,7 @@
 
 export const KEY_COUNT = 68;
 export const LAYERS = 2;
-export const SOCD_PAIRS = 4;
+export const SOCD_PAIRS = 8;   // firmware 0.8+; older firmware reports 4 in INFO
 
 export const FILTER: HIDDeviceFilter = { vendorId: 0x1209, productId: 0x0001, usagePage: 0xff00, usage: 0x01 };
 
@@ -21,6 +21,7 @@ export interface LightCfg {
   brightness: number;
   speed: number;
   overlay: boolean;    // reactive overlay on any mode
+  scriptsOff?: boolean; // Fn + Up turns scripts and macros off (omitted by presets, which keep the current value)
   c1: [number, number, number];
   c2: [number, number, number];
   sleepMin: number;
@@ -29,10 +30,15 @@ export interface LightCfg {
 export interface SocdPair { a: number; b: number; mode: number }
 
 export interface Info {
-  proto: number; frames: number; calibrated: boolean; fw: string;
+  proto: number; frames: number; calibrated: boolean; fw: string; socdPairs: number; lightModes: number;
 }
 
+/** Two-stage key: `a` past actuation, `b` past `deep` (mode 0 adds b, 1 swaps a for b). */
+export interface DksSlot { a: number; b: number; deep: number; mode: number }
+export const DKS_SLOTS = 8;
+
 import { parseBlob, type ScriptSource } from "./script/compiler";
+import { hid } from "./transport";
 
 export interface DeviceState {
   info: Info;
@@ -43,6 +49,8 @@ export interface DeviceState {
   socd: SocdPair[];
   nkro: boolean;
   scripts: ScriptSource[];
+  profile: { index: number; count: number } | null;   // null on firmware without profiles
+  dks: DksSlot[];
 }
 
 const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
@@ -67,7 +75,7 @@ export class Keyboard {
   }
 
   static async pick(): Promise<Keyboard | null> {
-    const [dev] = await navigator.hid.requestDevice({ filters: [FILTER] });
+    const [dev] = await hid.requestDevice({ filters: [FILTER] });
     return dev ? Keyboard.open(dev) : null;
   }
 
@@ -80,7 +88,7 @@ export class Keyboard {
   }
 
   private static async doReconnect(): Promise<Keyboard | null> {
-    const devs = await navigator.hid.getDevices();
+    const devs = await hid.getDevices();
     const dev = devs.find((d) => d.vendorId === FILTER.vendorId && d.productId === FILTER.productId &&
       d.collections.some((c) => c.usagePage === FILTER.usagePage));
     return dev ? Keyboard.open(dev) : null;
@@ -91,7 +99,7 @@ export class Keyboard {
       try { await dev.open(); } catch (e) { if (!dev.opened) throw e; }
     }
     const kb = new Keyboard(dev);
-    navigator.hid.addEventListener("disconnect", (e) => { if (e.device === dev) kb.onDisconnect(); });
+    hid.addEventListener("disconnect", (e) => { if (e.device === dev) kb.onDisconnect(); });
     return kb;
   }
 
@@ -116,7 +124,8 @@ export class Keyboard {
 
   async info(): Promise<Info> {
     const r = await this.request(0x01);
-    return { proto: u16(r, 2), frames: u32(r, 4), calibrated: !!r[8], fw: `${r[13]}.${r[14]}.${r[15]}` };
+    return { proto: u16(r, 2), frames: u32(r, 4), calibrated: !!r[8], fw: `${r[13]}.${r[14]}.${r[15]}`,
+      socdPairs: r[11] || 4, lightModes: r[12] || 8 };
   }
 
   async readKeys(): Promise<KeyCfg[]> {
@@ -152,23 +161,27 @@ export class Keyboard {
     return out;
   }
 
-  async readSocd(): Promise<SocdPair[]> {
+  async readSocd(count = 4): Promise<SocdPair[]> {
     const r = await this.request(0x14);
-    return Array.from({ length: SOCD_PAIRS }, (_, p) => ({ a: r[2 + 4 * p], b: r[3 + 4 * p], mode: r[4 + 4 * p] }));
+    return Array.from({ length: count }, (_, p) => ({ a: r[2 + 4 * p], b: r[3 + 4 * p], mode: r[4 + 4 * p] }));
   }
 
   async readNkro(): Promise<boolean> { return !!(await this.request(0x16))[2]; }
 
   async readAll(): Promise<DeviceState> {
+    const info = await this.info();
+    const v8 = info.proto >= 7;
     return {
-      info: await this.info(),
+      info,
       keys: await this.readKeys(),
       keymap: await this.readKeymap(),
       light: await this.readLight(),
       colors: await this.readColors(),
-      socd: await this.readSocd(),
+      socd: await this.readSocd(info.socdPairs),
       nkro: await this.readNkro(),
       scripts: await this.readScripts(),
+      profile: v8 ? await this.readProfile() : null,
+      dks: v8 ? await this.readDks() : [],
     };
   }
 
@@ -236,6 +249,30 @@ export class Keyboard {
       await this.request(0x23, [first, n, ...colors.slice(first, first + n).flat()]);
     }
   }
+
+  async readProfile() { const r = await this.request(0x50); return { index: r[2], count: r[3] }; }
+
+  /** Stores the current profile on the keyboard and loads profile n. Re-read everything afterwards. */
+  async switchProfile(n: number) {
+    const r = await this.request(0x51, [n]);
+    if (r[1]) throw new Error("The keyboard could not switch profiles.");
+  }
+
+  async readDks(): Promise<DksSlot[]> {
+    const out: DksSlot[] = [];
+    for (let n = 0; n < DKS_SLOTS; n++) {
+      const r = await this.request(0x18, [n]);
+      out.push({ a: u16(r, 3), b: u16(r, 5), deep: r[7], mode: r[8] });
+    }
+    return out;
+  }
+
+  async writeDks(n: number, d: DksSlot) {
+    await this.request(0x19, [n, d.a & 255, d.a >> 8, d.b & 255, d.b >> 8, d.deep, d.mode]);
+  }
+
+  /** 16 audio levels 0..255 for the Audio lighting mode (fire-and-forget, ~30 Hz). */
+  async sendAudio(bands: number[]) { await this.request(0x26, bands.slice(0, 16)); }
 
   async writeSocd(pairs: SocdPair[]) {
     await this.request(0x15, pairs.flatMap((p) => [p.a, p.b, p.mode, 0]));
@@ -308,10 +345,10 @@ function encodeKey(k: KeyCfg): number[] {
 function decodeLight(b: Uint8Array): LightCfg {
   return {
     mode: b[0], brightness: b[1], speed: b[2], overlay: !!(b[3] & 1),
-    c1: [b[4], b[5], b[6]], c2: [b[7], b[8], b[9]], sleepMin: b[10],
+    c1: [b[4], b[5], b[6]], c2: [b[7], b[8], b[9]], sleepMin: b[10], scriptsOff: !!b[11],
   };
 }
 
 function encodeLight(l: LightCfg): number[] {
-  return [l.mode, l.brightness, l.speed, l.overlay ? 1 : 0, ...l.c1, ...l.c2, l.sleepMin, 0];
+  return [l.mode, l.brightness, l.speed, l.overlay ? 1 : 0, ...l.c1, ...l.c2, l.sleepMin, l.scriptsOff ? 1 : 0];
 }

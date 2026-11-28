@@ -1,3 +1,4 @@
+import { hid } from "./transport";
 const APP_BASE = 0x08004000;
 const FLASH_BASE = 0x08000000;
 const HEADER = 0x08010000 - APP_BASE;
@@ -8,7 +9,7 @@ const CUSTOM_SHA = "4e5b221c3b11dd2aac877890f81c937cfc6c12ec764f0295fc1b2a7e07e1
 const CHUNK = 56;
 const BOOT = { vendorId: 0x2e3c, productId: 0x2f00 };
 const REPORT = 1;
-export const CUSTOM_URL = "/win68he-0.6.0.bin";
+export const CUSTOM_URL = "/win68he-0.9.0.bin";
 export const STOCK_URL = "https://hed.aulacn.com/config/firmware/GD278CKB_W669KBSI_SI2828HEARGB_V31430.zip";
 
 export interface FirmwareImage {
@@ -50,7 +51,7 @@ export async function validateImage(bytes: Uint8Array<ArrayBuffer>, builtIn = fa
 }
 
 export async function selectBootloader(): Promise<HIDDevice | null> {
-  const [device] = await navigator.hid.requestDevice({ filters: [BOOT] });
+  const [device] = await hid.requestDevice({ filters: [BOOT] });
   if (!device) return null;
   const iap = device.collections.some((c) => c.usagePage === 1 && c.usage === 0 &&
     c.inputReports?.some((r) => r.reportId === REPORT) && c.outputReports?.some((r) => r.reportId === REPORT));

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 export function Row({ label, value, children }: { label: string; value?: ReactNode; children: ReactNode }) {
   return (
@@ -41,8 +41,33 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 export function Segmented<T extends string | number>({ options, value, onChange }: {
   options: { value: T; label: string }[]; value: T; onChange: (v: T) => void;
 }) {
+  const host = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLSpanElement>(null);
+  const first = useRef(true);
+  const index = options.findIndex((o) => o.value === value);
+
+  useLayoutEffect(() => {
+    const el = host.current, t = thumb.current;
+    if (!el || !t) return;
+    const place = () => {
+      const b = el.querySelectorAll<HTMLButtonElement>(":scope > button")[index];
+      if (!b) { t.style.opacity = "0"; return; }
+      if (first.current) t.style.transition = "none";
+      t.style.opacity = "1";
+      t.style.width = `${b.offsetWidth}px`;
+      t.style.height = `${b.offsetHeight}px`;
+      t.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+      if (first.current) { void t.offsetWidth; t.style.transition = ""; first.current = false; }
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [index, options.length]);
+
   return (
-    <div className="seg">
+    <div className="seg has-thumb" ref={host}>
+      <span className="seg-thumb" ref={thumb} aria-hidden="true" />
       {options.map((o) => (
         <button key={String(o.value)} type="button" className={o.value === value ? "on" : ""} onClick={() => onChange(o.value)}>
           {o.label}
